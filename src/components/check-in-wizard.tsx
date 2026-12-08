@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
@@ -18,7 +17,7 @@ type Answers = Partial<Record<string, string>>;
  * Health check-in wizard (spec §6.2): welcome → 4 questions → result. Local
  * wizard state only; the track itself is always computed on the server.
  */
-export function CheckInWizard({ signedIn }: { signedIn: boolean }) {
+export function CheckInWizard({ signedIn, returnTo }: { signedIn: boolean; returnTo?: string }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Answers>({});
@@ -149,13 +148,21 @@ export function CheckInWizard({ signedIn }: { signedIn: boolean }) {
       ) : null}
 
       {isResult && track ? (
-        <ResultPanel track={track} signedIn={signedIn} />
+        <ResultPanel track={track} signedIn={signedIn} returnTo={returnTo} />
       ) : null}
     </>
   );
 }
 
-function ResultPanel({ track, signedIn }: { track: Track; signedIn: boolean }) {
+function ResultPanel({
+  track,
+  signedIn,
+  returnTo,
+}: {
+  track: Track;
+  signedIn: boolean;
+  returnTo?: string;
+}) {
   const [state, setState] = useState<{
     message?: string;
     devUrl?: string;
@@ -205,8 +212,8 @@ function ResultPanel({ track, signedIn }: { track: Track; signedIn: boolean }) {
             <p className="mx-auto mb-[22px] max-w-[46ch] text-center text-[1.15em] text-muted">
               Your dashboard now suggests sessions matched to this track.
             </p>
-            <ButtonLink href="/dashboard" size="hero" className="w-full">
-              Open my dashboard →
+            <ButtonLink href={returnTo ?? "/dashboard"} size="hero" className="w-full">
+              {returnTo ? "Return to the video →" : "Open my dashboard →"}
             </ButtonLink>
           </>
         ) : state.message ? (
@@ -214,23 +221,26 @@ function ResultPanel({ track, signedIn }: { track: Track; signedIn: boolean }) {
             <h2 className="m-0 mb-2 text-[1.6em]">Check your email</h2>
             <p className="mx-auto mb-5 max-w-[46ch] text-[1.15em] text-muted">{state.message}</p>
             {state.devUrl ? (
-              <Link
+              <a
                 href={state.devUrl}
                 className="inline-block break-all rounded-control border-2 border-line bg-bg px-4 py-3 font-semibold text-accent-dark"
               >
-                Open my dashboard (local sign-in link)
-              </Link>
+                {returnTo
+                  ? "Return to the video (local sign-in link)"
+                  : "Open my dashboard (local sign-in link)"}
+              </a>
             ) : null}
           </div>
         ) : (
           <form action={submit}>
+            {returnTo ? <input type="hidden" name="next" value={returnTo} /> : null}
             <h2 className="m-0 mb-2 text-center text-[1.6em]">
               Create your free account to save this
             </h2>
             <p className="mx-auto mb-[22px] max-w-[46ch] text-center text-[1.15em] text-muted">
-              You’re all set! Sign up now and your personalized dashboard opens right away — with
-              your track, today’s session, and your streak. We’ll email you a magic link, so there’s
-              no password to remember.
+              {returnTo
+                ? "We’ll email you a sign-in link that brings you back to the video."
+                : "You’re all set! Sign up now and your personalized dashboard opens right away — with your track, today’s session, and your streak. We’ll email you a magic link, so there’s no password to remember."}
             </p>
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -260,7 +270,7 @@ function ResultPanel({ track, signedIn }: { track: Track; signedIn: boolean }) {
             </Field>
 
             <Button type="submit" size="hero" className="mt-4 w-full" disabled={pending}>
-              {pending ? "Creating your account…" : "Sign up & open my dashboard →"}
+              {pending ? "Creating your account…" : returnTo ? "Create my account →" : "Sign up & open my dashboard →"}
             </Button>
             <p className="mt-3.5 text-center text-[0.98em] text-muted">
               Free forever. Your health answers stay private.

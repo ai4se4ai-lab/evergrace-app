@@ -8,6 +8,7 @@ import { prisma } from "./db";
 import { env } from "./env";
 import { magicLinkEmail, sendEmail } from "./mail";
 import type { Plan, Role, Track } from "./domain";
+import { getVideoReturnPath } from "./search-params";
 import { SESSION_COOKIE } from "./session-cookie";
 
 export { SESSION_COOKIE };
@@ -127,7 +128,7 @@ export type MagicLinkResult = {
   devUrl?: string;
 };
 
-export async function issueMagicLink(rawEmail: string): Promise<MagicLinkResult> {
+export async function issueMagicLink(rawEmail: string, next?: string): Promise<MagicLinkResult> {
   const email = normalizeEmail(rawEmail);
   const token = randomBytes(32).toString("hex");
 
@@ -139,7 +140,12 @@ export async function issueMagicLink(rawEmail: string): Promise<MagicLinkResult>
     },
   });
 
-  const url = `${env.appUrl}/api/auth/callback?token=${token}`;
+  const callback = new URL("/api/auth/callback", env.appUrl);
+  callback.searchParams.set("token", token);
+  const videoPath = getVideoReturnPath(next);
+  if (videoPath) callback.searchParams.set("next", videoPath);
+
+  const url = callback.toString();
   const { delivered } = await sendEmail(magicLinkEmail(email, url));
 
   return {

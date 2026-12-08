@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { getViewer, issueMagicLink, normalizeEmail } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { computeTrack, type Track } from "@/lib/domain";
+import { getVideoReturnPath } from "@/lib/search-params";
 import { healthCheckInSchema, signUpSchema } from "@/lib/validation";
 
 const PENDING_CHECKIN_COOKIE = "evergrace_pending_checkin";
@@ -97,14 +98,15 @@ export async function createAccountFromCheckIn(
   await persistCheckIn(user.id, pending.data, track);
   store.delete(PENDING_CHECKIN_COOKIE);
 
-  const link = await issueMagicLink(email);
+  const next = getVideoReturnPath(formData.get("next"));
+  const link = await issueMagicLink(email, next);
   return {
     ok: true,
     track,
     devUrl: link.devUrl,
     message: link.delivered
       ? `Your account is ready. Check ${email} for your sign-in link.`
-      : `Your account is ready. Local mode: use the link below to open your dashboard.`,
+      : "Your account is ready. Local mode: use the link below to sign in.",
   };
 }
 

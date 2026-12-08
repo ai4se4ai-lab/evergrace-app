@@ -11,3 +11,15 @@ export function stripEmpty(
 
   return output;
 }
+
+/** Only a video detail path may be carried through the playback sign-in flow. */
+export function getVideoReturnPath(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const match = /^\/library\/[a-z0-9_-]{1,128}$/i.exec(value);
+  return match?.[0] === value ? value : undefined;
+}
+
+export function withVideoReturnPath(page: "/login" | "/onboarding", value: unknown): string {
+  const next = getVideoReturnPath(value);
+  return next ? `${page}?${new URLSearchParams({ next })}` : page;
+}

@@ -8,6 +8,7 @@ import {
   issueMagicLink,
   verifyAdminCredentials,
 } from "@/lib/auth";
+import { getVideoReturnPath } from "@/lib/search-params";
 import { adminLoginSchema, emailSchema } from "@/lib/validation";
 
 export type FormState = {
@@ -27,7 +28,7 @@ export async function requestMagicLink(
     return { ok: false, fieldErrors: { email: parsed.error.issues[0].message } };
   }
 
-  const result = await issueMagicLink(parsed.data);
+  const result = await issueMagicLink(parsed.data, getVideoReturnPath(formData.get("next")));
   return {
     ok: true,
     message: result.delivered
