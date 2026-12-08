@@ -32,6 +32,14 @@ export function MagicLinkForm({ returnTo }: { returnTo?: string }) {
 
   return (
     <form action={formAction} className="text-left">
+      {state?.ok === false && state.message ? (
+        <p
+          className="mb-4 rounded-control border-2 border-[var(--notice-line)] bg-[var(--notice-bg)] px-4 py-3 text-[var(--notice-fg)]"
+          role="alert"
+        >
+          {state.message}
+        </p>
+      ) : null}
       {returnTo ? <input type="hidden" name="next" value={returnTo} /> : null}
       <Field label="Your email address" htmlFor="email" error={state?.fieldErrors?.email}>
         <Input

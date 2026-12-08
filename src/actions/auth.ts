@@ -8,6 +8,7 @@ import {
   issueMagicLink,
   verifyAdminCredentials,
 } from "@/lib/auth";
+import { MagicLinkRateLimitError } from "@/lib/rate-limit";
 import { getVideoReturnPath } from "@/lib/search-params";
 import { adminLoginSchema, emailSchema } from "@/lib/validation";
 
@@ -28,7 +29,15 @@ export async function requestMagicLink(
     return { ok: false, fieldErrors: { email: parsed.error.issues[0].message } };
   }
 
-  const result = await issueMagicLink(parsed.data, getVideoReturnPath(formData.get("next")));
+  let result: Awaited<ReturnType<typeof issueMagicLink>>;
+  try {
+    result = await issueMagicLink(parsed.data, getVideoReturnPath(formData.get("next")));
+  } catch (error) {
+    // Too many requests for this address. The message is the same whether or
+    // not the address has an account.
+    if (error instanceof MagicLinkRateLimitError) return { ok: false, message: error.message };
+    throw error;
+  }
   return {
     ok: true,
     message: result.delivered
