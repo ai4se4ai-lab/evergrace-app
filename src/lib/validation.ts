@@ -55,6 +55,11 @@ export const savedVideoSchema = z.object({
   kind: z.enum(SAVED_KINDS),
 });
 
+export const playbackAcknowledgementSchema = z.object({
+  videoId: z.string().min(1).max(128),
+  noticeVersions: z.array(z.string().min(1).max(128)).min(1),
+});
+
 export const lessonCompletionSchema = z.object({
   lessonId: z.string().min(1),
   complete: z.boolean(),

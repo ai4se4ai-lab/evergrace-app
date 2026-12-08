@@ -1,19 +1,32 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { consumeMagicLink } from "@/lib/auth";
+import { getVideoReturnPath, withVideoReturnPath } from "@/lib/search-params";
 
-/** Magic-link landing point. Consumes the token, then sends the member home. */
+/** Consume the magic link and carry any video destination through sign-in. */
 export async function GET(request: NextRequest) {
   const token = request.nextUrl.searchParams.get("token");
+  const next = getVideoReturnPath(request.nextUrl.searchParams.get("next"));
+
   if (!token) {
-    return NextResponse.redirect(new URL("/login?error=missing-token", request.url));
+    return redirectToLogin("missing-token", next);
   }
 
   const viewer = await consumeMagicLink(token);
   if (!viewer) {
-    return NextResponse.redirect(new URL("/login?error=expired", request.url));
+    return redirectToLogin("expired", next);
   }
 
-  const next = viewer.track ? "/dashboard" : "/onboarding";
-  return NextResponse.redirect(new URL(next, request.url));
+  const destination = viewer.track ? (next ?? "/dashboard") : withVideoReturnPath("/onboarding", next);
+  return redirectOnCurrentOrigin(destination);
+}
+
+function redirectToLogin(error: string, next: string | undefined) {
+  const params = new URLSearchParams({ error });
+  if (next) params.set("next", next);
+  return redirectOnCurrentOrigin(`/login?${params}`);
+}
+
+function redirectOnCurrentOrigin(location: string) {
+  return new NextResponse(null, { status: 307, headers: { location } });
 }

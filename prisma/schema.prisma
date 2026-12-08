@@ -44,6 +44,7 @@ model User {
   savedVideos       SavedVideo[]
   lessonCompletions LessonCompletion[]
   sessions          Session[]
+  playbackAcknowledgements PlaybackAcknowledgement[]
 
   @@index([lastActiveAt])
 }
@@ -162,6 +163,7 @@ model Video {
   progress        Progress[]
   savedBy         SavedVideo[]
   notifications   Notification[]
+  playbackAcknowledgements PlaybackAcknowledgement[]
   createdAt       DateTime         @default(now())
   publishedAt     DateTime?
 
@@ -216,6 +218,19 @@ model TranscriptLine {
 // ---------------------------------------------------------------------------
 // Member activity
 // ---------------------------------------------------------------------------
+
+model PlaybackAcknowledgement {
+  id             String   @id @default(cuid())
+  memberId       String
+  videoId        String
+  noticeVersion  String
+  acknowledgedAt DateTime @default(now())
+  member         User     @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  video          Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, videoId, noticeVersion])
+  @@index([videoId])
+}
 
 model Progress {
   id             String   @id @default(cuid())

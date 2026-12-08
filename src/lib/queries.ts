@@ -18,6 +18,7 @@ import {
   type Track,
   type VideoStatus,
 } from "./domain";
+import { createPlaybackGate, type NoticeVersion } from "./playback-gate";
 import { serializeTranscript } from "./transcript";
 import type { RosterFilter } from "./validation";
 
@@ -186,6 +187,7 @@ async function savedMap(userId: string): Promise<Map<string, Record<string, bool
 // ---------------------------------------------------------------------------
 
 export type VideoDetail = VideoCard & {
+  requiredNotices: NoticeVersion[];
   sourceUrl: string | null;
   muxPlaybackId: string | null;
   secondsWatched: number;
@@ -204,6 +206,7 @@ export type VideoDetail = VideoCard & {
 export async function getVideoDetail(
   idOrSlug: string,
   viewer: Viewer | null,
+  { enforcePlaybackNotices = false }: { enforcePlaybackNotices?: boolean } = {},
 ): Promise<VideoDetail | null> {
   const video = await prisma.video.findFirst({
     where: { OR: [{ id: idOrSlug }, { slug: idOrSlug }] },
@@ -230,7 +233,19 @@ export async function getVideoDetail(
 
   const doneIds = new Set(completions.map((c) => c.lessonId));
   const card = toCard(video, viewer, progress?.percent ?? 0);
-  const locked = card.locked;
+
+  // The playback page enables enforcement when it can present and record notices.
+  const checkNotices = enforcePlaybackNotices && !card.locked;
+  const acknowledgements = checkNotices && viewer
+    ? await prisma.playbackAcknowledgement.findMany({
+        where: { memberId: viewer.id, videoId: video.id },
+        select: { noticeVersion: true },
+      })
+    : [];
+  const gate = checkNotices
+    ? createPlaybackGate(card, viewer, acknowledgements.map(({ noticeVersion }) => noticeVersion))
+    : null;
+  const canPlay = gate?.canPlay() ?? !card.locked;
 
   let lessonsTotal = 0;
   let lessonsDone = 0;
@@ -257,10 +272,9 @@ export async function getVideoDetail(
 
   return {
     ...card,
-    // A locked video never receives a playable source — the lock is enforced on
-    // the server, not by hiding a play button (spec §6.7).
-    sourceUrl: locked ? null : video.sourceUrl,
-    muxPlaybackId: locked ? null : video.muxPlaybackId,
+    requiredNotices: gate?.getRequiredNotices() ?? [],
+    sourceUrl: canPlay ? video.sourceUrl : null,
+    muxPlaybackId: canPlay ? video.muxPlaybackId : null,
     secondsWatched: progress?.secondsWatched ?? 0,
     transcript: video.transcriptLines.map((line) => ({
       id: line.id,

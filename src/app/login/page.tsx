@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { MagicLinkForm } from "@/components/magic-link-form";
 import { getViewer } from "@/lib/auth";
+import { getVideoReturnPath, withVideoReturnPath } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Log in" };
 
@@ -15,12 +16,15 @@ const ERRORS: Record<string, string> = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; next?: string | string[] }>;
 }) {
-  const viewer = await getViewer();
-  if (viewer) redirect(viewer.role === "ADMIN" ? "/admin/reports" : "/dashboard");
+  const [viewer, { error, next }] = await Promise.all([getViewer(), searchParams]);
+  const returnTo = getVideoReturnPath(next);
 
-  const { error } = await searchParams;
+  if (viewer) {
+    if (returnTo) redirect(viewer.track ? returnTo : withVideoReturnPath("/onboarding", returnTo));
+    redirect(viewer.role === "ADMIN" ? "/admin/reports" : "/dashboard");
+  }
 
   return (
     <main className="mx-auto max-w-[520px] px-7 pb-[90px] pt-16">
@@ -45,12 +49,12 @@ export default async function LoginPage({
           </p>
         ) : null}
 
-        <MagicLinkForm />
+        <MagicLinkForm returnTo={returnTo} />
 
         <p className="mt-6 text-[1.05em] text-muted">
           New here?{" "}
           <Link
-            href="/onboarding"
+            href={withVideoReturnPath("/onboarding", returnTo)}
             className="font-bold text-accent-dark underline underline-offset-[3px]"
           >
             Create a free account

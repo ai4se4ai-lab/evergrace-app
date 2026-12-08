@@ -1,24 +1,42 @@
+# Dependencies and build output
 node_modules/
 .next/
+.swc/
 out/
 build/
 dist/
-coverage/
-test-results/
-playwright-report/
-.tsbuildinfo
 *.tsbuildinfo
 next-env.d.ts
 
-# Local env + local database
-.env
-.env.local
-.env*.local
-prisma/dev.db
-prisma/dev.db-journal
-prisma/*.db
-prisma/*.db-journal
+# Test output
+coverage/
+test-results/
+playwright-report/
+blob-report/
 
+# Playwright session state may contain sign-in cookies
+/playwright/.auth/
+/e2e/.auth/
+
+# Local configuration and tooling
+.env
+.env.*
+!.env.example
+.vercel/
+npm-debug.log*
+
+# Local agent instructions and settings
+AGENTS.md
+CLAUDE.md
+.claude/*
+
+# Local database files
+/prisma/*.db
+/prisma/*.db-journal
+/prisma/*.db-shm
+/prisma/*.db-wal
+
+# Operating system metadata
 .DS_Store
 Thumbs.db
-.claude/*
+Desktop.ini

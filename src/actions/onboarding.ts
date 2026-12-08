@@ -5,6 +5,8 @@ import { cookies } from "next/headers";
 import { getViewer, issueMagicLink, normalizeEmail } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { computeTrack, type Track } from "@/lib/domain";
+import { MagicLinkRateLimitError } from "@/lib/rate-limit";
+import { getVideoReturnPath } from "@/lib/search-params";
 import { healthCheckInSchema, signUpSchema } from "@/lib/validation";
 
 const PENDING_CHECKIN_COOKIE = "evergrace_pending_checkin";
@@ -95,16 +97,28 @@ export async function createAccountFromCheckIn(
   });
 
   await persistCheckIn(user.id, pending.data, track);
-  store.delete(PENDING_CHECKIN_COOKIE);
 
-  const link = await issueMagicLink(email);
+  const next = getVideoReturnPath(formData.get("next"));
+  let link: Awaited<ReturnType<typeof issueMagicLink>>;
+  try {
+    link = await issueMagicLink(email, next);
+  } catch (error) {
+    // Too many requests for this address. The pending answers stay in the
+    // cookie so the member can simply try again later; saving them again is
+    // harmless because the account and check-in writes above are upserts.
+    if (error instanceof MagicLinkRateLimitError) return { ok: false, message: error.message };
+    throw error;
+  }
+
+  // Only discard the pending answers once the link has actually been issued.
+  store.delete(PENDING_CHECKIN_COOKIE);
   return {
     ok: true,
     track,
     devUrl: link.devUrl,
     message: link.delivered
       ? `Your account is ready. Check ${email} for your sign-in link.`
-      : `Your account is ready. Local mode: use the link below to open your dashboard.`,
+      : "Your account is ready. Local mode: use the link below to sign in.",
   };
 }
 

@@ -8,6 +8,12 @@ import { prisma } from "./db";
 import { env } from "./env";
 import { magicLinkEmail, sendEmail } from "./mail";
 import type { Plan, Role, Track } from "./domain";
+import {
+  decideMagicLinkRate,
+  MAGIC_LINK_RATE_POLICY,
+  MagicLinkRateLimitError,
+} from "./rate-limit";
+import { getVideoReturnPath } from "./search-params";
 import { SESSION_COOKIE } from "./session-cookie";
 
 export { SESSION_COOKIE };
@@ -127,19 +133,53 @@ export type MagicLinkResult = {
   devUrl?: string;
 };
 
-export async function issueMagicLink(rawEmail: string): Promise<MagicLinkResult> {
+/**
+ * Issues a sign-in link, or throws `MagicLinkRateLimitError` when the address
+ * has asked for too many (see `MAGIC_LINK_RATE_POLICY`).
+ *
+ * The limit is enforced here, in the one function every caller uses (the login
+ * form and the onboarding flow), not in the browser: a disabled button cannot
+ * stop someone replaying the request directly. The check and the insert run in
+ * one transaction under a per-address lock, so simultaneous requests for the
+ * same address are counted one after another.
+ */
+export async function issueMagicLink(rawEmail: string, next?: string): Promise<MagicLinkResult> {
   const email = normalizeEmail(rawEmail);
   const token = randomBytes(32).toString("hex");
 
-  await prisma.magicLinkToken.create({
-    data: {
-      tokenHash: hashToken(token),
-      email,
-      expires: new Date(Date.now() + MAGIC_LINK_MINUTES * 60_000),
-    },
+  await prisma.$transaction(async (tx) => {
+    // Held until the transaction ends. Other requests for this address wait here.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${email}))`;
+
+    const now = new Date();
+    const windowStart = new Date(now.getTime() - MAGIC_LINK_RATE_POLICY.windowSeconds * 1000);
+    const recent = await tx.magicLinkToken.findMany({
+      where: { email, createdAt: { gt: windowStart } },
+      select: { createdAt: true },
+    });
+
+    const decision = decideMagicLinkRate(
+      recent.map((row) => row.createdAt),
+      now,
+    );
+    if (!decision.allowed) throw new MagicLinkRateLimitError(decision.retryAfterSeconds);
+
+    await tx.magicLinkToken.create({
+      data: {
+        tokenHash: hashToken(token),
+        email,
+        createdAt: now,
+        expires: new Date(now.getTime() + MAGIC_LINK_MINUTES * 60_000),
+      },
+    });
   });
 
-  const url = `${env.appUrl}/api/auth/callback?token=${token}`;
+  const callback = new URL("/api/auth/callback", env.appUrl);
+  callback.searchParams.set("token", token);
+  const videoPath = getVideoReturnPath(next);
+  if (videoPath) callback.searchParams.set("next", videoPath);
+
+  const url = callback.toString();
   const { delivered } = await sendEmail(magicLinkEmail(email, url));
 
   return {
