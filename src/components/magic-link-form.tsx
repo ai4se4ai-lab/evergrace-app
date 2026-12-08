@@ -1,13 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState } from "react";
 
 import { requestMagicLink, type FormState } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 
-export function MagicLinkForm() {
+export function MagicLinkForm({ returnTo }: { returnTo?: string }) {
   const [state, formAction, pending] = useActionState<FormState | null, FormData>(
     requestMagicLink,
     null,
@@ -20,12 +19,12 @@ export function MagicLinkForm() {
           {state.message}
         </p>
         {state.devUrl ? (
-          <Link
+          <a
             href={state.devUrl}
             className="inline-block w-full break-all rounded-control border-2 border-accent bg-accent-soft px-4 py-3.5 text-center font-bold text-accent-dark"
           >
             Sign in now (local link)
-          </Link>
+          </a>
         ) : null}
       </div>
     );
@@ -33,6 +32,7 @@ export function MagicLinkForm() {
 
   return (
     <form action={formAction} className="text-left">
+      {returnTo ? <input type="hidden" name="next" value={returnTo} /> : null}
       <Field label="Your email address" htmlFor="email" error={state?.fieldErrors?.email}>
         <Input
           id="email"

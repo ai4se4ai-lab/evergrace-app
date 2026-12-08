@@ -72,8 +72,8 @@ API:
 | Route | Purpose |
 |---|---|
 | `GET /api/auth/callback` | Consumes a magic-link token, creates the session |
-| `GET|PATCH /api/notifications` | Bell polling and "mark all read" |
-| `PATCH|POST /api/progress` | Watch-progress heartbeat (works with `sendBeacon`) |
+| `GET`, `PATCH` `/api/notifications` | Bell polling and "mark all read" |
+| `PATCH`, `POST` `/api/progress` | Watch-progress heartbeat (works with `sendBeacon`) |
 | `POST /api/checkin`, `/api/mood`, `/api/follow` | Spec-mandated endpoints wrapping the same actions |
 | `POST /api/stripe/webhook` | The only path that grants or revokes a paid plan |
 | `POST /api/mux/webhook` | `video.asset.ready` → publish + notify |

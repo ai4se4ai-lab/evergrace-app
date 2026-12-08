@@ -90,7 +90,7 @@ generator step. See [SPEC_COMPLIANCE.md](./SPEC_COMPLIANCE.md).
 | `PlaceholderArt` | The prototype's 45° hatch, for where photography will go |
 
 Feature components: `FeatureCarousel`, `VideoCard`, `PlayerStage`, `Syllabus`,
-`LockedStage`, `MoodSlider`, `FollowChips`, `MyLibraryTabs`, `PlanModal`,
+`LockedStage`, `PlaybackNoticeStage`, `MoodSlider`, `FollowChips`, `MyLibraryTabs`, `PlanModal`,
 `AccessibilityPanel`, `NotificationBell`, and the three Recharts wrappers.
 
 ## Charts

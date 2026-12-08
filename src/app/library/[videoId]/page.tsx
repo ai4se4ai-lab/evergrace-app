@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { LockedStage } from "@/components/player/locked-stage";
+import { PlaybackNoticeStage } from "@/components/player/playback-notice-stage";
 import { PlayerStage } from "@/components/player/player-stage";
 import { Syllabus } from "@/components/player/syllabus";
 import { ReadAloudHeading } from "@/components/preferences-provider";
@@ -23,14 +24,18 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
 export default async function VideoPage({ params }: Params) {
   const [{ videoId }, viewer] = await Promise.all([params, getViewer()]);
-  const video = await getVideoDetail(videoId, viewer);
+  // Enforce safety notices here: this page can show them and record acknowledgements.
+  const video = await getVideoDetail(videoId, viewer, { enforcePlaybackNotices: true });
   if (!video) notFound();
 
   const signedIn = Boolean(viewer);
+  const needsNotice = video.requiredNotices.length > 0;
 
   return (
     <main className="mx-auto max-w-[1320px] px-7 pb-20 pt-7">
-      <ReadAloudHeading text={`Now playing, ${video.title}`} />
+      <ReadAloudHeading
+        text={needsNotice ? `Safety notice before ${video.title}` : `Now playing, ${video.title}`}
+      />
 
       <Link
         href="/library"
@@ -46,6 +51,16 @@ export default async function VideoPage({ params }: Params) {
               title={video.title}
               slug={video.slug}
               access={video.access}
+              signedIn={signedIn}
+            />
+          ) : needsNotice ? (
+            // The source is withheld until the notices are acknowledged, so the
+            // player (and its simulated clock) must not render yet.
+            <PlaybackNoticeStage
+              videoId={video.id}
+              slug={video.slug}
+              title={video.title}
+              notices={video.requiredNotices}
               signedIn={signedIn}
             />
           ) : (

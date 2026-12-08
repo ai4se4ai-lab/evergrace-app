@@ -4,6 +4,7 @@ import { LockIcon } from "@/components/icons";
 import { usePlanModal } from "@/components/plan-modal";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { ACCESS_LABEL, PLAN_LABEL, requiredPlanFor, type AccessLevel } from "@/lib/domain";
+import { withVideoReturnPath } from "@/lib/search-params";
 
 /**
  * Locked playback surface. The Mux/source URL never reaches this component —
@@ -23,6 +24,7 @@ export function LockedStage({
 }) {
   const planModal = usePlanModal();
   const neededPlan = requiredPlanFor(access);
+  const returnTo = `/library/${slug}`;
 
   return (
     <div className="overflow-hidden rounded-[18px] border-2 border-line">
@@ -43,18 +45,18 @@ export function LockedStage({
           <Button
             size="lg"
             onClick={() =>
-              planModal.open({ title, access, returnTo: `/library/${slug}` })
+              planModal.open({ title, access, returnTo })
             }
           >
             See plans
           </Button>
         ) : (
           <div className="flex flex-wrap justify-center gap-3">
-            <ButtonLink href={`/login?next=/library/${slug}`} size="lg">
+            <ButtonLink href={withVideoReturnPath("/login", returnTo)} size="lg">
               Log in
             </ButtonLink>
             <ButtonLink
-              href="/onboarding"
+              href={withVideoReturnPath("/onboarding", returnTo)}
               size="lg"
               variant="ghost"
               className="border-2 border-white/40 text-white hover:bg-white/10"
