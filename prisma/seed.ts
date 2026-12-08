@@ -153,6 +153,21 @@ const videos: SeedVideo[] = [
     status: "PUBLISHED",
   },
   {
+    // Free + Moderate: shows the pre-playback safety notice to every viewer,
+    // including signed-out visitors (Nursing checklist item 28).
+    title: "Standing Balance Practice",
+    summary:
+      "Short standing balance drills with a chair beside you for support, building steadiness one step at a time.",
+    category: "Balance",
+    master: "Kenneth Brake",
+    level: 1,
+    intensity: "MODERATE",
+    stance: "SUPPORTED",
+    minutes: 12,
+    access: "FREE",
+    status: "PUBLISHED",
+  },
+  {
     title: "Evening Wind-Down",
     summary: "Slow movement and long exhales to settle the body before rest.",
     category: "Breathing",
@@ -559,6 +574,14 @@ async function main() {
       data: { userId: user.id, score: person.progress > 60 ? 4 : 3 },
     });
   }
+
+  // -- playback notices: demo members start with nothing acknowledged ------
+  // Re-seeding resets the safety-notice demo, so the dialog shows again.
+  await prisma.playbackAcknowledgement.deleteMany({
+    where: {
+      member: { OR: [{ email: { endsWith: "@example.com" } }, { email: adminEmail }] },
+    },
+  });
 
   // -- demo member: Margaret gets follows, saved videos, notifications ------
   const margaret = await prisma.user.findUnique({
