@@ -42,6 +42,9 @@ export type Stance = (typeof STANCES)[number];
 export const SAVED_KINDS = ["subscribed", "liked", "favorite"] as const;
 export type SavedKind = (typeof SAVED_KINDS)[number];
 
+export const RISK_LEVELS = ["LOW", "MODERATE", "HIGH"] as const;
+export type RiskLevel = (typeof RISK_LEVELS)[number];
+
 // ---------------------------------------------------------------------------
 // Access control — the prototype's planRank / accessRank / canView
 // ---------------------------------------------------------------------------
@@ -80,6 +83,54 @@ export function requiredPlanFor(access: AccessLevel): Plan {
 /** Following masters and levels is a paid feature (spec §6.5). */
 export function canFollow(plan: Plan): boolean {
   return planRank(plan) >= planRank("MEMBER");
+}
+
+// ---------------------------------------------------------------------------
+// Safety flag
+// ---------------------------------------------------------------------------
+
+type FlagLike = { riskLevel: RiskLevel } | null | undefined;
+
+/** MODERATE and HIGH show a warning banner. LOW only shows the badge. */
+export function requiresSafetyWarning(flag: FlagLike): boolean {
+  return flag?.riskLevel === "MODERATE" || flag?.riskLevel === "HIGH";
+}
+
+/** Only HIGH makes the member click "I understand the safety risk" before playback. */
+export function requiresAcknowledgement(flag: FlagLike): boolean {
+  return flag?.riskLevel === "HIGH";
+}
+
+/**
+ * Members who saved a video are told only when it becomes HIGH from a lower level (or from no flag). 
+ * Editing a flag that is already HIGH, lowering it, or clearing it (next is null) notifies no one.
+ */
+export function shouldNotifySavedMembers(
+  previous: RiskLevel | null,
+  next: RiskLevel | null,
+): boolean {
+  return next === "HIGH" && previous !== "HIGH";
+}
+
+export const SAFETY_NOTICE_REASON = "Safety update: this video is now marked high risk";
+
+// ---------------------------------------------------------------------------
+// Staff sign-in limit — countermeasure from the Mini-Project 1 misuse case
+// ---------------------------------------------------------------------------
+
+export const MAX_FAILED_SIGN_INS = 5;
+export const SIGN_IN_LOCK_MINUTES = 15;
+
+/**
+ * After 5 wrong passwords in a row an email is locked for 15 minutes, counted from the last failure. 
+ * The lock clears by itself once that time passes.
+ */
+export function isSignInLocked(
+  record: { failures: number; lastFailureAt: Date } | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  if (!record || record.failures < MAX_FAILED_SIGN_INS) return false;
+  return now.getTime() - record.lastFailureAt.getTime() < SIGN_IN_LOCK_MINUTES * 60_000;
 }
 
 // ---------------------------------------------------------------------------
@@ -232,6 +283,12 @@ export const MEMBER_STATUS_LABEL: Record<MemberStatus, string> = {
 export const INTENSITY_LABEL: Record<Intensity, string> = {
   GENTLE: "Gentle",
   MODERATE: "Moderate",
+};
+
+export const RISK_LABEL: Record<RiskLevel, string> = {
+  LOW: "Low risk",
+  MODERATE: "Moderate risk",
+  HIGH: "High risk",
 };
 
 export const STANCE_LABEL: Record<Stance, string> = {

@@ -1,7 +1,14 @@
 import "server-only";
 
 import { prisma } from "./db";
-import { categoryReason, levelReason, masterReason } from "./domain";
+import {
+  categoryReason,
+  levelReason,
+  masterReason,
+  SAFETY_NOTICE_REASON,
+  shouldNotifySavedMembers,
+} from "./domain";
+import type { FlagChange } from "./safety-flag-events";
 
 /**
  * Publish fan-out — spec §6.8.
@@ -65,6 +72,36 @@ export async function fanOutNewVideo(videoId: string): Promise<number> {
     data: [...reasonByUser.entries()].map(([userId, reason]) => ({ userId, videoId, reason })),
   });
   return reasonByUser.size;
+}
+
+/**
+ * Safety flag observer (MemberNotifier in the Mini-Project 2 design).
+ *
+ * When a flag becomes HIGH from a lower level, every member who saved the video
+ * gets one notification. A member can have up to three SavedVideo rows for one
+ * video (subscribed, liked, favorite), so user ids are collected in a Set.
+ *
+ * Unlike fanOutNewVideo, this does not skip members who already have a
+ * notification for the video. A "New in Balance" notice must not hide a later
+ * safety notice.
+ */
+export async function notifySavedMembersOfHighRisk(change: FlagChange): Promise<void> {
+  if (!shouldNotifySavedMembers(change.previousLevel, change.newLevel)) return;
+
+  const saved = await prisma.savedVideo.findMany({
+    where: { videoId: change.videoId },
+    select: { userId: true },
+  });
+  const userIds = new Set(saved.map((row) => row.userId));
+  if (userIds.size === 0) return;
+
+  await prisma.notification.createMany({
+    data: [...userIds].map((userId) => ({
+      userId,
+      videoId: change.videoId,
+      reason: SAFETY_NOTICE_REASON,
+    })),
+  });
 }
 
 function reasonPriority(reason: string): number {

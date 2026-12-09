@@ -5,6 +5,7 @@ import {
   FOLLOW_KINDS,
   INTENSITIES,
   PLANS,
+  RISK_LEVELS,
   SAVED_KINDS,
   STANCES,
   VIDEO_STATUSES,
@@ -128,6 +129,28 @@ export const videoUpdateSchema = z.object({
   stance: z.enum(STANCES),
   durationMinutes: z.coerce.number().int().min(1).max(180),
   sourceUrl: z.string().trim().url("Enter a full https:// URL.").optional().or(z.literal("")),
+});
+
+/**
+ * Safety flag input. 
+ * This is also the input contract for the values Nursing will send: videoId, riskLevel, note. 
+ * MODERATE and HIGH need a note because the member reads it before playback. LOW can leave it empty.
+ */
+export const safetyFlagSchema = z
+  .object({
+    videoId: z.string().min(1),
+    riskLevel: z.enum(RISK_LEVELS, {
+      errorMap: () => ({ message: "Pick Low, Moderate or High." }),
+    }),
+    note: z.string().trim().max(500, "Keep the note under 500 characters.").default(""),
+  })
+  .refine((flag) => flag.riskLevel === "LOW" || flag.note.length >= 10, {
+    message: "Moderate and High flags need a warning note (at least 10 characters).",
+    path: ["note"],
+  });
+
+export const clearSafetyFlagSchema = z.object({
+  videoId: z.string().min(1),
 });
 
 export const chapterSchema = z.object({

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { SafetyFlagForm } from "@/components/admin/safety-flag-form";
 import { SyllabusBuilder } from "@/components/admin/syllabus-builder";
 import { TranscriptEditor } from "@/components/admin/transcript-editor";
 import { VideoEditForm } from "@/components/admin/video-edit-form";
@@ -85,6 +86,12 @@ export default async function AdminVideoDetailPage({ params }: Params) {
         </Card>
 
         <div className="flex flex-col gap-6">
+          <Card>
+            <h3 className="m-0 mb-1 text-[1.4em]">Safety flag</h3>
+            <p className="m-0 mb-5 text-muted">Shown to members before they press play.</p>
+            <SafetyFlagForm videoId={video.id} flag={video.safetyFlag} />
+          </Card>
+
           <Card>
             <h3 className="m-0 mb-1 text-[1.4em]">Roadmap</h3>
             <SyllabusBuilder videoId={video.id} chapters={video.chapters} />

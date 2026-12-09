@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 import { toggleSavedVideo } from "@/actions/member";
 import { LockIcon, PlayIcon } from "@/components/icons";
 import { usePlanModal } from "@/components/plan-modal";
-import { AccessBadge } from "@/components/ui/badge";
+import { AccessBadge, SafetyBadge } from "@/components/ui/badge";
 import { INTENSITY_LABEL, SAVED_KINDS, STANCE_LABEL, type SavedKind } from "@/lib/domain";
 import type { VideoCard as VideoCardData } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -109,6 +109,10 @@ export function VideoCard({
 
       <div className="flex flex-1 flex-col gap-3.5 px-5 pb-6 pt-5">
         <h3 className="m-0 text-[1.25em] leading-tight">{video.title}</h3>
+
+        {video.riskLevel ? (
+          <SafetyBadge riskLevel={video.riskLevel} className="self-start" />
+        ) : null}
 
         {reason ? (
           <span className="inline-flex items-center gap-1.5 font-semibold text-[0.92em] text-accent-dark">

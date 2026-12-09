@@ -8,6 +8,8 @@ import {
   issueMagicLink,
   verifyAdminCredentials,
 } from "@/lib/auth";
+import { SIGN_IN_LOCK_MINUTES } from "@/lib/domain";
+import { clearFailedSignIns, isLocked, recordFailedSignIn } from "@/lib/sign-in-limit";
 import { adminLoginSchema, emailSchema } from "@/lib/validation";
 
 export type FormState = {
@@ -53,12 +55,24 @@ export async function adminSignIn(
     return { ok: false, fieldErrors };
   }
 
-  const result = await verifyAdminCredentials(parsed.data.email, parsed.data.password);
+  const { email, password } = parsed.data;
+
+  // Checked before the password, so a locked account can't keep guessing.
+  if (isLocked(email)) {
+    return {
+      ok: false,
+      message: `Too many failed attempts. Try again in ${SIGN_IN_LOCK_MINUTES} minutes.`,
+    };
+  }
+
+  const result = await verifyAdminCredentials(email, password);
   if (!result.ok) {
+    recordFailedSignIn(email);
     // One message for both wrong-email and wrong-password.
     return { ok: false, message: "Those credentials don’t match a staff account." };
   }
 
+  clearFailedSignIns(email);
   await createSession(result.userId);
   redirect("/admin/reports");
 }
