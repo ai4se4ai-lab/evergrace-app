@@ -44,6 +44,8 @@ test("five wrong passwords lock that email, even with the right password", async
     await page.getByLabel("Work email").fill(email);
     await page.getByLabel("Password").fill("wrong-password-123");
     await page.getByRole("button", { name: "Sign in to admin" }).click();
+    // The form clears itself once the server answers. Wait for that before the next try.
+    await expect(page.getByLabel("Password")).toHaveValue("");
     await expect(page.getByText("don’t match a staff account")).toBeVisible();
   }
 

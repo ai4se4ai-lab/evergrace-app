@@ -43,7 +43,14 @@ export function SafetyFlagForm({
   }
 
   return (
-    <form action={submit}>
+    // onSubmit, not action: a form action resets the fields afterwards, 
+    // so a refused High would quietly fall back to the saved level.
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit(new FormData(event.currentTarget));
+      }}
+    >
       <Field
         label="Risk level"
         htmlFor="riskLevel"
