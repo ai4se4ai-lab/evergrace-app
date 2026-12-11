@@ -44,6 +44,7 @@ model User {
   savedVideos       SavedVideo[]
   lessonCompletions LessonCompletion[]
   sessions          Session[]
+  safetyFlagsSet    SafetyFlag[]
 
   @@index([lastActiveAt])
 }
@@ -162,11 +163,27 @@ model Video {
   progress        Progress[]
   savedBy         SavedVideo[]
   notifications   Notification[]
+  safetyFlag      SafetyFlag?
   createdAt       DateTime         @default(now())
   publishedAt     DateTime?
 
   @@index([status, createdAt])
   @@index([categoryId])
+}
+
+/// Safety warning on one video. A video has zero or
+/// one flag (videoId is unique) and the flag is deleted with its video.
+/// riskLevel is a RiskLevel string (LOW | MODERATE | HIGH, see domain.ts).
+/// The admin link uses Restrict so removing a user never removes a warning.
+model SafetyFlag {
+  id          String   @id @default(cuid())
+  videoId     String   @unique
+  video       Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  riskLevel   String   // RiskLevel
+  note        String   @default("")
+  updatedById String
+  updatedBy   User     @relation(fields: [updatedById], references: [id], onDelete: Restrict)
+  updatedAt   DateTime @updatedAt
 }
 
 model Chapter {

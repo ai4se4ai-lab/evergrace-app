@@ -2,10 +2,12 @@ import {
   ACCESS_LABEL,
   MEMBER_STATUS_LABEL,
   PLAN_LABEL,
+  RISK_LABEL,
   STATUS_LABEL,
   type AccessLevel,
   type MemberStatus,
   type Plan,
+  type RiskLevel,
   type VideoStatus,
 } from "@/lib/domain";
 import { cn } from "@/lib/utils";
@@ -31,6 +33,32 @@ export function AccessBadge({
   }[access];
 
   return <span className={cn(pill, tone, className)}>{ACCESS_LABEL[access]}</span>;
+}
+
+/**
+ * Safety flag badge (final project). Same idea as AccessBadge: one component,
+ * and the level decides the colour and label. The level is always written out,
+ * so colour is never the only signal.
+ */
+export function SafetyBadge({
+  riskLevel,
+  className,
+}: {
+  riskLevel: RiskLevel;
+  className?: string;
+}) {
+  const tone = {
+    LOW: "bg-line text-fg",
+    MODERATE: "bg-warn-soft text-warn",
+    HIGH: "bg-warn text-surface",
+  }[riskLevel];
+
+  return (
+    <span className={cn(pill, tone, className)}>
+      <span aria-hidden>⚠ </span>
+      {RISK_LABEL[riskLevel]}
+    </span>
+  );
 }
 
 export function VideoStatusBadge({ status }: { status: VideoStatus }) {

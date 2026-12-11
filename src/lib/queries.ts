@@ -9,11 +9,13 @@ import {
   deriveMemberStatus,
   formatDuration,
   INTENSITY_LABEL,
+  relativeTime,
   STANCE_LABEL,
   type AccessLevel,
   type Intensity,
   type MemberStatus,
   type Plan,
+  type RiskLevel,
   type Stance,
   type Track,
   type VideoStatus,
@@ -65,6 +67,8 @@ export type VideoCard = {
   accessLabel: string;
   locked: boolean;
   percent: number;
+  /** Safety flag level, or null when the video has no flag. */
+  riskLevel: RiskLevel | null;
 };
 
 export type CatalogFilters = {
@@ -78,6 +82,7 @@ const videoInclude = {
   category: true,
   master: true,
   level: true,
+  safetyFlag: { select: { riskLevel: true } },
 } as const;
 
 type VideoRow = {
@@ -94,6 +99,7 @@ type VideoRow = {
   category: { name: string };
   master: { name: string } | null;
   level: { name: string } | null;
+  safetyFlag?: { riskLevel: string } | null;
 };
 
 function toCard(video: VideoRow, viewer: Viewer | null, percent = 0): VideoCard {
@@ -125,6 +131,7 @@ function toCard(video: VideoRow, viewer: Viewer | null, percent = 0): VideoCard 
     accessLabel: ACCESS_LABEL[access],
     locked: !canView({ access }, viewer),
     percent,
+    riskLevel: (video.safetyFlag?.riskLevel as RiskLevel | undefined) ?? null,
   };
 }
 
@@ -186,6 +193,8 @@ async function savedMap(userId: string): Promise<Map<string, Record<string, bool
 // ---------------------------------------------------------------------------
 
 export type VideoDetail = VideoCard & {
+  /** The warning text members read. Shown even when the video is locked. */
+  safetyNote: string | null;
   sourceUrl: string | null;
   muxPlaybackId: string | null;
   secondsWatched: number;
@@ -209,6 +218,7 @@ export async function getVideoDetail(
     where: { OR: [{ id: idOrSlug }, { slug: idOrSlug }] },
     include: {
       ...videoInclude,
+      safetyFlag: { select: { riskLevel: true, note: true } },
       transcriptLines: { orderBy: { startSeconds: "asc" } },
       chapters: { orderBy: { order: "asc" }, include: { lessons: { orderBy: { order: "asc" } } } },
     },
@@ -257,6 +267,7 @@ export async function getVideoDetail(
 
   return {
     ...card,
+    safetyNote: video.safetyFlag?.note || null,
     // A locked video never receives a playable source — the lock is enforced on
     // the server, not by hiding a play button (spec §6.7).
     sourceUrl: locked ? null : video.sourceUrl,
@@ -674,6 +685,7 @@ export async function getVideoForEdit(videoId: string) {
       },
       transcriptLines: { orderBy: { startSeconds: "asc" } },
       _count: { select: { progress: true, savedBy: true, notifications: true } },
+      safetyFlag: { include: { updatedBy: { select: { name: true, email: true } } } },
     },
   });
   if (!video) return null;
@@ -696,6 +708,16 @@ export async function getVideoForEdit(videoId: string) {
     createdAt: video.createdAt,
     publishedAt: video.publishedAt,
     counts: video._count,
+    safetyFlag: video.safetyFlag
+      ? {
+          riskLevel: video.safetyFlag.riskLevel as RiskLevel,
+          note: video.safetyFlag.note,
+          updatedByName: video.safetyFlag.updatedBy.name ?? video.safetyFlag.updatedBy.email,
+          // Formatted here on the server, so the client never re-renders a
+          // different time zone and causes a hydration mismatch.
+          updatedAtLabel: relativeTime(video.safetyFlag.updatedAt),
+        }
+      : null,
     chapters: video.chapters.map((chapter) => ({
       id: chapter.id,
       title: chapter.title,

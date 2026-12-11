@@ -464,7 +464,7 @@ async function main() {
   // -- admin ---------------------------------------------------------------
   const adminEmail = (process.env.SEED_ADMIN_EMAIL ?? "admin@evergrace.example").toLowerCase();
   const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? "EverGrace!Admin1";
-  await prisma.user.upsert({
+  const admin = await prisma.user.upsert({
     where: { email: adminEmail },
     update: { role: "ADMIN", passwordHash: await bcrypt.hash(adminPassword, 10) },
     create: {
@@ -475,6 +475,56 @@ async function main() {
       passwordHash: await bcrypt.hash(adminPassword, 10),
     },
   });
+
+  // -- safety flags --------------------------------
+  // Placeholder levels and notes until Nursing (given checklist items #5, #12) and the Jujutsu
+  // Society (given checklist item #12) supply real values. 
+  // Changing them is a data edit only so that's flexible.
+  // Current values are set to get things moving. Domain experts can update them as needed
+  const safetyFlags = [
+    {
+      title: "How to Fall Safely",
+      riskLevel: "HIGH",
+      note: "Includes controlled falls to the floor. Use a thick mat, keep a chair within reach, and skip this video if you have had a recent fall, hip or back surgery, or osteoporosis.",
+    },
+    {
+      title: "Tai Chi Weight Shifts",
+      riskLevel: "MODERATE",
+      note: "Free-standing balance work. Keep a sturdy chair or counter beside you and stop if you feel dizzy.",
+    },
+    {
+      title: "Standing Tall: Wall-Supported Stances",
+      riskLevel: "LOW",
+      note: "",
+    },
+  ] as const;
+
+  for (const flag of safetyFlags) {
+    const videoId = videoBySlug.get(slugify(flag.title))!;
+    const data = { riskLevel: flag.riskLevel, note: flag.note, updatedById: admin.id };
+    await prisma.safetyFlag.upsert({ where: { videoId }, update: data, create: { videoId, ...data } });
+  }
+
+  // -- safety flag demo members ------------------------------------------------
+  // The same sample data as the Mini-Project 2 Java demo (java-pattern/Main.java):
+  // Harish saved How to Fall Safely three ways, Majid once, and Shermeen saved a
+  // different video. Harish is Premium so he can open the video and see the gate.
+  const fallSafelyId = videoBySlug.get(slugify("How to Fall Safely"))!;
+  const qigongId = videoBySlug.get(slugify("Qigong Morning Flow"))!;
+  const demoMembers = [
+    { name: "Harish", plan: "PREMIUM", saves: [{ videoId: fallSafelyId, kind: "subscribed" }, { videoId: fallSafelyId, kind: "liked" }, { videoId: fallSafelyId, kind: "favorite" }] },
+    { name: "Majid", plan: "BASIC", saves: [{ videoId: fallSafelyId, kind: "favorite" }] },
+    { name: "Shermeen", plan: "BASIC", saves: [{ videoId: qigongId, kind: "liked" }] },
+  ];
+
+  for (const member of demoMembers) {
+    const email = `${slugify(member.name)}@example.com`;
+    const data = { name: member.name, plan: member.plan, track: "SUPPORTED" };
+    const user = await prisma.user.upsert({ where: { email }, update: data, create: { email, ...data } });
+    await prisma.savedVideo.deleteMany({ where: { userId: user.id } });
+    await prisma.savedVideo.createMany({ data: member.saves.map((s) => ({ userId: user.id, ...s })) });
+    await prisma.notification.deleteMany({ where: { userId: user.id } });
+  }
 
   // -- member roster (the prototype's 12 people) ---------------------------
   const roster = [

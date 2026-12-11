@@ -4,11 +4,16 @@ import { revalidatePath } from "next/cache";
 
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import type { RiskLevel } from "@/lib/domain";
 import { fanOutNewVideo } from "@/lib/notifications";
+import { publishFlagChange } from "@/lib/safety-flag-events";
+import "@/lib/safety-flag-observers";
 import { parseTranscript } from "@/lib/transcript";
 import {
   chapterSchema,
+  clearSafetyFlagSchema,
   lessonSchema,
+  safetyFlagSchema,
   transcriptSchema,
   videoUpdateSchema,
 } from "@/lib/validation";
@@ -213,6 +218,76 @@ export async function deleteLesson(lessonId: string): Promise<AdminResult> {
 
   revalidatePath(`/admin/videos/${lesson.chapter.videoId}`);
   return { ok: true, message: `Removed “${lesson.title}”.` };
+}
+
+// ---------------------------------------------------------------------------
+// Safety flag
+//
+// Countermeasure from the Mini-Project 1 misuse case: requireAdmin() runs
+// first, before the input is even read, so a member or signed-out caller is
+// rejected before any database write. The admin who made the change is stored
+// in updatedById and every change is published to the observers.
+// ---------------------------------------------------------------------------
+
+export async function setSafetyFlag(input: unknown): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const parsed = safetyFlagSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const { videoId, riskLevel, note } = parsed.data;
+
+  const video = await prisma.video.findUnique({
+    where: { id: videoId },
+    include: { safetyFlag: true },
+  });
+  if (!video) return { ok: false, message: "Unknown video." };
+
+  // The previous level costs one read, because a Prisma row has no memory of
+  // its old value (Mini-Project 2 translation notes).
+  const previousLevel = (video.safetyFlag?.riskLevel as RiskLevel | undefined) ?? null;
+
+  await prisma.safetyFlag.upsert({
+    where: { videoId },
+    update: { riskLevel, note, updatedById: admin.id },
+    create: { videoId, riskLevel, note, updatedById: admin.id },
+  });
+
+  await publishFlagChange({
+    videoId,
+    previousLevel,
+    newLevel: riskLevel,
+    note,
+    changedById: admin.id,
+  });
+
+  revalidateVideo(videoId, video.slug);
+  return { ok: true, message: "Safety flag saved." };
+}
+
+export async function clearSafetyFlag(input: unknown): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const parsed = clearSafetyFlagSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const { videoId } = parsed.data;
+
+  const flag = await prisma.safetyFlag.findUnique({
+    where: { videoId },
+    include: { video: { select: { slug: true } } },
+  });
+  if (!flag) return { ok: true, message: "This video has no safety flag." };
+
+  await prisma.safetyFlag.delete({ where: { videoId } });
+
+  // Clearing is published too, so the server log records who removed a flag.
+  await publishFlagChange({
+    videoId,
+    previousLevel: flag.riskLevel as RiskLevel,
+    newLevel: null,
+    note: "",
+    changedById: admin.id,
+  });
+
+  revalidateVideo(videoId, flag.video.slug);
+  return { ok: true, message: "Safety flag cleared." };
 }
 
 // ---------------------------------------------------------------------------

@@ -4,10 +4,11 @@ import { notFound } from "next/navigation";
 
 import { LockedStage } from "@/components/player/locked-stage";
 import { PlayerStage } from "@/components/player/player-stage";
+import { SafetyGate } from "@/components/player/safety-gate";
 import { Syllabus } from "@/components/player/syllabus";
 import { ReadAloudHeading } from "@/components/preferences-provider";
 import { SavedVideoControls } from "@/components/saved-video-controls";
-import { AccessBadge } from "@/components/ui/badge";
+import { AccessBadge, SafetyBadge } from "@/components/ui/badge";
 import { getViewer } from "@/lib/auth";
 import { INTENSITY_LABEL, STANCE_LABEL } from "@/lib/domain";
 import { getVideoDetail } from "@/lib/queries";
@@ -49,7 +50,9 @@ export default async function VideoPage({ params }: Params) {
               signedIn={signedIn}
             />
           ) : (
-            <PlayerStage video={video} signedIn={signedIn} />
+            <SafetyGate riskLevel={video.riskLevel} note={video.safetyNote}>
+              <PlayerStage video={video} signedIn={signedIn} />
+            </SafetyGate>
           )}
 
           {/* Details are always shown, locked or not — "no surprises" (§6.7). */}
@@ -59,8 +62,18 @@ export default async function VideoPage({ params }: Params) {
                 <h1 className="m-0 text-[1.8em]">{video.title}</h1>
                 <p className="m-0 mt-1.5 text-[1.05em] text-muted">{video.metaLine}</p>
               </div>
-              <AccessBadge access={video.access} />
+              <div className="flex flex-wrap gap-2">
+                {video.riskLevel ? <SafetyBadge riskLevel={video.riskLevel} /> : null}
+                <AccessBadge access={video.access} />
+              </div>
             </div>
+
+            {/* A locked video has no player, so its safety note shows here instead. */}
+            {video.locked && video.riskLevel && video.safetyNote ? (
+              <p className="mb-0 mt-4 max-w-prose rounded-control bg-warn-soft px-4 py-3 text-[1.05em]">
+                <strong className="text-warn">Safety note:</strong> {video.safetyNote}
+              </p>
+            ) : null}
 
             {video.summary ? (
               <p className="mb-0 mt-4 max-w-prose text-[1.08em]">{video.summary}</p>
