@@ -37,7 +37,8 @@ export function VideoStatusBadge({ status }: { status: VideoStatus }) {
   const tone = {
     PUBLISHED: "bg-success-soft text-success",
     PROCESSING: "bg-warn-soft text-warn",
-    DRAFT: "bg-line text-muted",
+    DRAFT: "bg-line text-fg",
+    FAILED: "bg-warn-soft text-warn",
   }[status];
 
   return <span className={cn(pill, "px-3 py-1 text-[0.88em]", tone)}>{STATUS_LABEL[status]}</span>;
@@ -45,7 +46,7 @@ export function VideoStatusBadge({ status }: { status: VideoStatus }) {
 
 export function PlanBadge({ plan, className }: { plan: Plan; className?: string }) {
   const tone = {
-    BASIC: "bg-line text-muted",
+    BASIC: "bg-line text-fg",
     MEMBER: "bg-accent-soft text-accent-dark",
     PREMIUM: "bg-warn-soft text-warn",
   }[plan];
@@ -61,7 +62,7 @@ export function MemberStatusBadge({ status }: { status: MemberStatus }) {
   const tone = {
     ACTIVE: "bg-success-soft text-success",
     AT_RISK: "bg-warn-soft text-warn",
-    INACTIVE: "bg-line text-muted",
+    INACTIVE: "bg-line text-fg",
   }[status];
 
   return (

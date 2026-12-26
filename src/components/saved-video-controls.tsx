@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { toggleSavedVideo } from "@/actions/member";
+import { setSavedVideo } from "@/actions/member";
 import { SAVED_KINDS, type SavedKind } from "@/lib/domain";
 import { cn } from "@/lib/utils";
 
@@ -26,10 +26,11 @@ export function SavedVideoControls({
   const [, startTransition] = useTransition();
 
   function toggle(kind: SavedKind) {
-    const next = { ...optimistic, [kind]: !optimistic[kind] };
-    setOptimistic(next);
+    const wanted = !optimistic[kind];
+    setOptimistic((current) => ({ ...current, [kind]: wanted }));
     startTransition(async () => {
-      await toggleSavedVideo({ videoId, kind });
+      const result = await setSavedVideo({ videoId, kind, saved: wanted });
+      if (!result.ok) setOptimistic((current) => ({ ...current, [kind]: !wanted }));
       router.refresh();
     });
   }

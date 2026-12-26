@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 
 import { deleteBlogPost, saveBlogPost } from "@/actions/admin-content";
 import { ConfirmButton } from "@/components/admin/confirm-button";
+import { ImageField } from "@/components/admin/image-field";
 import { PlusIcon } from "@/components/icons";
 import { useDataRefresh } from "@/components/admin/use-data-refresh";
 import { Button } from "@/components/ui/button";
@@ -34,7 +35,6 @@ export function BlogManager({
   const refresh = useDataRefresh();
   const [editing, setEditing] = useState<PostRow | "new" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
 
   return (
     <div>
@@ -182,7 +182,13 @@ function PostDialog({
               : `Published at /blog/${post?.slug} — the URL stays fixed so existing links keep working.`}
           </Dialog.Description>
 
-          <form action={submit} key={post?.id ?? "new"}>
+          <form
+            key={post?.id ?? "new"}
+            onSubmit={(event) => {
+              event.preventDefault();
+              submit(new FormData(event.currentTarget));
+            }}
+          >
             <Field label="Title" htmlFor="title">
               <Input
                 id="title"
@@ -244,14 +250,13 @@ function PostDialog({
               />
             </Field>
 
-            <Field label="Thumbnail URL (optional)" htmlFor="thumbnailUrl" className="mt-4">
-              <Input
-                id="thumbnailUrl"
+            <div className="mt-4">
+              <ImageField
                 name="thumbnailUrl"
-                type="url"
-                defaultValue={post?.thumbnailUrl ?? ""}
+                label="Picture (optional)"
+                initial={post?.thumbnailUrl ?? null}
               />
-            </Field>
+            </div>
 
             {error ? (
               <p className="mt-4 font-semibold text-warn" role="alert">

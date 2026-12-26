@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import { ReadAloudHeading } from "@/components/preferences-provider";
 import { Eyebrow } from "@/components/ui/badge";
+import { Poster } from "@/components/ui/poster";
 import { prisma } from "@/lib/db";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -14,18 +15,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return post ? { title: post.title, description: post.excerpt } : { title: "Post" };
 }
 
-export async function generateStaticParams() {
-  try {
-    const posts = await prisma.blogPost.findMany({ select: { slug: true } });
-    return posts.map((post) => ({ slug: post.slug }));
-  } catch (error) {
-    // No DB reachable at build time (e.g. a Docker build stage, or CI without
-    // a database) — fall back to on-demand rendering for these routes
-    // instead of failing the whole build. See docs/DEPLOYMENT.md.
-    console.error("[blog generateStaticParams] DB unreachable at build time:", error);
-    return [];
-  }
-}
+// Rendered on request: the image is built without a database.
+export const dynamic = "force-dynamic";
 
 export default async function BlogPostPage({ params }: Params) {
   const { slug } = await params;
@@ -54,7 +45,9 @@ export default async function BlogPostPage({ params }: Params) {
         · {post.readMinutes} min read
       </p>
 
-      <div className="placeholder-art mb-9 h-[220px] rounded-[18px] border-2 border-line" />
+      {post.thumbnailUrl ? (
+        <Poster src={post.thumbnailUrl} className="mb-9 h-[280px] rounded-[18px] border-2 border-line" />
+      ) : null}
 
       <div className="max-w-prose text-[1.15em] leading-relaxed">
         {post.body.split(/\n{2,}/).map((paragraph, index) => (

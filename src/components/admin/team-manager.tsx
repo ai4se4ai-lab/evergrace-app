@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 
 import { deleteTeamMember, reorderTeam, saveTeamMember } from "@/actions/admin-content";
 import { ConfirmButton } from "@/components/admin/confirm-button";
+import { ImageField } from "@/components/admin/image-field";
 import { PlusIcon } from "@/components/icons";
 import { useDataRefresh } from "@/components/admin/use-data-refresh";
 import { Button } from "@/components/ui/button";
@@ -183,7 +184,13 @@ function TeamDialog({
             Name, role, and a short line about what they do.
           </Dialog.Description>
 
-          <form action={submit} key={member?.id ?? "new"}>
+          <form
+            key={member?.id ?? "new"}
+            onSubmit={(event) => {
+              event.preventDefault();
+              submit(new FormData(event.currentTarget));
+            }}
+          >
             <Field label="Name" htmlFor="name">
               <Input id="name" name="name" required defaultValue={member?.name ?? ""} />
             </Field>
@@ -202,28 +209,23 @@ function TeamDialog({
               <Textarea id="bio" name="bio" required rows={4} defaultValue={member?.bio ?? ""} />
             </Field>
 
-            <div className="mt-4 grid gap-3.5 sm:grid-cols-[140px_1fr]">
-              <Field
-                label="Initials"
-                htmlFor="initials"
-                hint="Optional — derived from the name."
-              >
-                <Input
-                  id="initials"
-                  name="initials"
-                  maxLength={3}
-                  defaultValue={member?.initials ?? ""}
-                />
-              </Field>
+            <Field
+              label="Initials"
+              htmlFor="initials"
+              className="mt-4"
+              hint="Shown when there is no photo. Leave empty to use the name."
+            >
+              <Input
+                id="initials"
+                name="initials"
+                maxLength={3}
+                defaultValue={member?.initials ?? ""}
+                className="max-w-[140px]"
+              />
+            </Field>
 
-              <Field label="Photo URL (optional)" htmlFor="photoUrl">
-                <Input
-                  id="photoUrl"
-                  name="photoUrl"
-                  type="url"
-                  defaultValue={member?.photoUrl ?? ""}
-                />
-              </Field>
+            <div className="mt-4">
+              <ImageField name="photoUrl" label="Photo (optional)" initial={member?.photoUrl ?? null} />
             </div>
 
             {error ? (

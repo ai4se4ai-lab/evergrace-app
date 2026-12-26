@@ -1,0 +1,165 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+import { audit } from "@/lib/audit";
+import { issueStaffToken, normalizeEmail, requireAdmin } from "@/lib/auth";
+import { BillingError, grantComplimentaryPlan } from "@/lib/billing/service";
+import { prisma } from "@/lib/db";
+import { PLAN_LABEL, PLANS, type Plan } from "@/lib/domain";
+import { dispatchNow, publish, retryEvent } from "@/lib/events/outbox";
+import { announcementSchema, staffInviteSchema } from "@/lib/validation";
+
+import type { AdminResult } from "./admin";
+
+// ---------------------------------------------------------------------------
+// Members. Every action here can be undone; deleting is left to the member.
+// ---------------------------------------------------------------------------
+
+export async function setMemberPlan(userId: string, plan: Plan): Promise<AdminResult> {
+  const staff = await requireAdmin();
+  if (!PLANS.includes(plan)) return { ok: false, message: "Unknown plan." };
+  const member = await prisma.user.findFirst({ where: { id: userId, role: "MEMBER" } });
+  if (!member) return { ok: false, message: "Unknown member." };
+
+  try {
+    await grantComplimentaryPlan(userId, plan);
+  } catch (error) {
+    if (error instanceof BillingError) return { ok: false, message: error.message };
+    throw error;
+  }
+  await audit(staff, "Set a member’s plan", member.email, PLAN_LABEL[plan]);
+  revalidatePath(`/admin/users/${userId}`);
+  return { ok: true, message: `${member.name ?? member.email} is now on ${PLAN_LABEL[plan]}, at no charge.` };
+}
+
+export async function setMemberSuspended(userId: string, suspended: boolean): Promise<AdminResult> {
+  const staff = await requireAdmin();
+  const member = await prisma.user.findFirst({ where: { id: userId, role: "MEMBER" } });
+  if (!member) return { ok: false, message: "Unknown member." };
+
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: userId },
+      data: { suspendedAt: suspended ? new Date() : null },
+    }),
+    ...(suspended ? [prisma.session.deleteMany({ where: { userId } })] : []),
+  ]);
+  await audit(staff, suspended ? "Suspended a member" : "Restored a member", member.email);
+  revalidatePath(`/admin/users/${userId}`);
+  return {
+    ok: true,
+    message: suspended
+      ? "Suspended. They are signed out and cannot sign in until restored."
+      : "Restored. They can sign in again.",
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Staff
+// ---------------------------------------------------------------------------
+
+export async function inviteStaff(input: unknown): Promise<AdminResult & { devUrl?: string }> {
+  const staff = await requireAdmin();
+  const parsed = staffInviteSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const email = normalizeEmail(parsed.data.email);
+
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing?.role === "ADMIN") return { ok: false, message: "They already have a staff account." };
+  if (existing) {
+    return {
+      ok: false,
+      message: "That address belongs to a member. Use a separate work address, so their health data stays theirs.",
+    };
+  }
+
+  let link;
+  try {
+    link = await issueStaffToken("INVITE", email, parsed.data.name);
+  } catch (error) {
+    console.error("[staff] invitation email failed:", error);
+    return { ok: false, message: "The invitation email couldn’t be sent. Check the email settings and try again." };
+  }
+  const { delivered, devUrl } = link;
+  await audit(staff, "Invited staff", email);
+  revalidatePath("/admin/staff");
+  return {
+    ok: true,
+    devUrl,
+    message: delivered
+      ? `Invitation sent to ${email}. It works for 72 hours.`
+      : "Email isn’t set up, so the invitation link was written to the server log.",
+  };
+}
+
+export async function cancelInvite(id: string): Promise<AdminResult> {
+  const staff = await requireAdmin();
+  const invite = await prisma.staffToken.findFirst({ where: { id, purpose: "INVITE", usedAt: null } });
+  if (!invite) return { ok: false, message: "That invitation is no longer open." };
+  await prisma.staffToken.delete({ where: { id } });
+  await audit(staff, "Cancelled an invitation", invite.email);
+  revalidatePath("/admin/staff");
+  return { ok: true, message: `Cancelled the invitation to ${invite.email}.` };
+}
+
+export async function removeStaff(userId: string): Promise<AdminResult> {
+  const staff = await requireAdmin();
+  if (userId === staff.id) {
+    return { ok: false, message: "You can’t remove your own account. Ask a colleague." };
+  }
+  const removed = await prisma.$transaction(async (tx) => {
+    // Lock every staff row, so two people cannot remove each other at once.
+    const rows = await tx.$queryRaw<{ id: string; email: string }[]>`
+      SELECT "id", "email" FROM "User" WHERE "role" = 'ADMIN' ORDER BY "id" FOR UPDATE`;
+    const target = rows.find((row) => row.id === userId);
+    if (!target || !rows.some((row) => row.id === staff.id)) return null;
+    await tx.staffToken.deleteMany({ where: { email: target.email } });
+    await tx.user.delete({ where: { id: userId } });
+    return target;
+  });
+  if (!removed) return { ok: false, message: "Unknown staff account." };
+  await audit(staff, "Removed staff", removed.email);
+  revalidatePath("/admin/staff");
+  return { ok: true, message: `${removed.email} no longer has access.` };
+}
+
+// ---------------------------------------------------------------------------
+// Announcements and deliveries
+// ---------------------------------------------------------------------------
+
+export async function sendAnnouncement(input: unknown): Promise<AdminResult> {
+  const staff = await requireAdmin();
+  const parsed = announcementSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const { title, body, audience } = parsed.data;
+  const audienceValue = audience === "ALL" ? undefined : parsed.data.audienceValue;
+
+  let audienceLabel = "All members";
+  if (audience === "PLAN") {
+    if (!PLANS.includes(audienceValue as Plan)) return { ok: false, message: "Unknown plan." };
+    audienceLabel = `${PLAN_LABEL[audienceValue as Plan]} plan`;
+  } else if (audience === "CATEGORY") {
+    const category = await prisma.category.findUnique({ where: { id: audienceValue } });
+    if (!category) return { ok: false, message: "Unknown focus area." };
+    audienceLabel = `Followers of ${category.name}`;
+  }
+
+  const eventId = await prisma.$transaction(async (tx) => {
+    const row = await tx.announcement.create({
+      data: { title, body, audience, audienceValue, audienceLabel, createdById: staff.id },
+    });
+    return publish(tx, { type: "ANNOUNCEMENT", announcementId: row.id, title, body, audience, audienceValue });
+  });
+  const results = await dispatchNow(eventId);
+  await audit(staff, "Sent an announcement", title, audienceLabel);
+  revalidatePath("/admin/announcements");
+  return { ok: true, message: `Sent to ${results["in-app"] ?? 0} member(s).` };
+}
+
+export async function retryDelivery(eventId: string): Promise<AdminResult> {
+  await requireAdmin();
+  const found = await retryEvent(eventId);
+  revalidatePath("/admin/activity");
+  return found ? { ok: true, message: "Trying again." } : { ok: false, message: "Nothing to retry." };
+}

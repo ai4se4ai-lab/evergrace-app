@@ -24,9 +24,12 @@ export function FocusDonut({
   return (
     <div>
       <div className="relative mx-auto h-[190px] w-[190px]">
+        {/* The list below says the same in words. */}
+        <div aria-hidden className="h-full">
         <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
+          <PieChart accessibilityLayer={false}>
             <Pie
+              rootTabIndex={-1}
               data={data}
               dataKey="minutes"
               nameKey="label"
@@ -43,6 +46,7 @@ export function FocusDonut({
             </Pie>
           </PieChart>
         </ResponsiveContainer>
+        </div>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-[1.9em] font-bold leading-none">{total}</span>
           <span className="text-[0.95em] text-muted">minutes</span>

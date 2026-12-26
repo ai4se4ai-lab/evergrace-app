@@ -6,6 +6,7 @@ import {
   deleteChapter,
   deleteLesson,
   moveChapter,
+  moveLesson,
   saveChapter,
   saveLesson,
 } from "@/actions/admin-video";
@@ -108,7 +109,7 @@ export function SyllabusBuilder({
             </div>
 
             <ul role="list" className="m-0 mt-4 flex list-none flex-col gap-2 p-0">
-              {chapter.lessons.map((lesson) => (
+              {chapter.lessons.map((lesson, position) => (
                 <li
                   key={lesson.id}
                   className="flex flex-wrap items-center gap-3 rounded-control border border-line bg-surface px-4 py-3"
@@ -120,6 +121,24 @@ export function SyllabusBuilder({
                       {lesson.completions} completion{lesson.completions === 1 ? "" : "s"}
                     </span>
                   ) : null}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Move ${lesson.title} up`}
+                    disabled={position === 0}
+                    onClick={() => run(() => moveLesson(lesson.id, -1))}
+                  >
+                    ↑
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Move ${lesson.title} down`}
+                    disabled={position === chapter.lessons.length - 1}
+                    onClick={() => run(() => moveLesson(lesson.id, 1))}
+                  >
+                    ↓
+                  </Button>
                   <ConfirmButton
                     label="Remove"
                     title={`Remove “${lesson.title}”?`}

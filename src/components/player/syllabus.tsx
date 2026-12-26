@@ -18,31 +18,37 @@ export function Syllabus({
   lessonsDone,
   lessonsTotal,
   signedIn,
+  locked,
+  slug,
 }: {
   chapters: VideoDetail["chapters"];
   lessonsDone: number;
   lessonsTotal: number;
   signedIn: boolean;
+  locked: boolean;
+  slug: string;
 }) {
   const router = useRouter();
   const [pendingLesson, setPendingLesson] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
   function toggle(lessonId: string, complete: boolean) {
     if (!signedIn) {
-      router.push("/login?next=/library");
+      router.push(`/login?next=/library/${slug}`);
       return;
     }
     setPendingLesson(lessonId);
     startTransition(async () => {
-      await setLessonComplete({ lessonId, complete });
+      const result = await setLessonComplete({ lessonId, complete });
       setPendingLesson(null);
+      setError(result.ok ? null : (result.message ?? "That didn’t save. Please try again."));
       router.refresh();
     });
   }
 
   return (
-    <aside className="sticky top-24 overflow-hidden rounded-[18px] border-2 border-line bg-surface">
+    <aside className="lg:sticky lg:top-24 overflow-hidden rounded-[18px] border-2 border-line bg-surface">
       <div className="border-b-2 border-line px-6 py-[22px]">
         <h2 className="m-0 mb-1 text-[1.4em]">Your roadmap</h2>
         <p className="m-0 text-[1.02em] text-muted">
@@ -72,7 +78,7 @@ export function Syllabus({
                     <button
                       type="button"
                       onClick={() => toggle(lesson.id, !lesson.done)}
-                      disabled={pendingLesson === lesson.id}
+                      disabled={locked || pendingLesson === lesson.id}
                       aria-pressed={lesson.done}
                       className="flex w-full items-center gap-3.5 rounded-[10px] px-3 py-3.5 text-left text-[1.05em] hover:bg-accent-soft/60"
                     >
@@ -100,7 +106,12 @@ export function Syllabus({
         ))}
       </Accordion.Root>
 
-      {!signedIn ? (
+      {error ? (
+        <p className="m-0 px-6 py-4 font-semibold text-warn" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {!signedIn && !locked ? (
         <p className="m-0 px-6 py-5 text-[0.98em] text-muted">
           Sign in to tick off lessons and keep your progress.
         </p>

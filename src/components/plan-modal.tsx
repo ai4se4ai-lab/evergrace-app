@@ -1,26 +1,26 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useMemo, useState, useTransition } from "react";
 
 import { startPlanChange } from "@/actions/billing";
 import { CheckIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
-  ACCESS_LABEL,
   PLANS,
   PLAN_LABEL,
   PLAN_PERKS,
   PLAN_PRICE,
   planRank,
-  requiredPlanFor,
   type AccessLevel,
   type Plan,
 } from "@/lib/domain";
+import { lockMessage, upgradeMessage } from "@/lib/lock-copy";
+import type { Lock } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
-type LockedContext = { title: string; access: AccessLevel; returnTo?: string };
+type LockedContext = { title: string; access: AccessLevel; lock: Lock; returnTo?: string };
 
 type PlanModalContextValue = {
   /** Open the plan cards. Pass the locked video to show the 🔒 banner (§6.6). */
@@ -85,13 +85,12 @@ function PlanModal({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  const neededPlan = locked ? requiredPlanFor(locked.access) : null;
-
   function choose(plan: Plan) {
     setError(null);
 
     if (!signedIn) {
-      router.push("/login?next=/account");
+      router.push(`/login?next=${encodeURIComponent(locked?.returnTo ?? "/account")}`);
+      onOpenChange(false);
       return;
     }
 
@@ -100,7 +99,7 @@ function PlanModal({
         await startPlanChange({ plan, returnTo: locked?.returnTo });
       } catch (cause) {
         // `redirect()` throws by design; anything else is a real failure.
-        if (cause instanceof Error && cause.message.includes("NEXT_REDIRECT")) throw cause;
+        unstable_rethrow(cause);
         setError("We couldn’t start that change. Please try again.");
       }
     });
@@ -121,14 +120,13 @@ function PlanModal({
             </Dialog.Close>
           </div>
 
-          {locked && neededPlan ? (
+          {locked ? (
             <div className="my-2 mb-5 flex items-start gap-3 rounded-[14px] border-2 border-[var(--notice-line)] bg-[var(--notice-bg)] px-[18px] py-4">
               <span className="text-[1.3em]" aria-hidden>
                 🔒
               </span>
               <Dialog.Description className="m-0 text-[1.05em] text-[var(--notice-fg)]">
-                <strong>{locked.title}</strong> is a {ACCESS_LABEL[locked.access]} video. Upgrade to{" "}
-                <strong>{PLAN_LABEL[neededPlan]}</strong> or higher to watch it.
+                {lockMessage(locked.title, locked.access, locked.lock)} {upgradeMessage(locked.lock)}
               </Dialog.Description>
             </div>
           ) : (

@@ -4,23 +4,23 @@ import { redirect } from "next/navigation";
 
 import { MagicLinkForm } from "@/components/magic-link-form";
 import { getViewer } from "@/lib/auth";
+import { safePath } from "@/lib/urls";
 
 export const metadata: Metadata = { title: "Log in" };
 
 const ERRORS: Record<string, string> = {
-  expired: "That sign-in link has expired or was already used. Here’s a fresh one.",
+  expired: "That sign-in link has expired or was already used. Enter your email for a new one.",
   "missing-token": "That link was incomplete. Please request a new one.",
 };
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; next?: string }>;
 }) {
-  const viewer = await getViewer();
-  if (viewer) redirect(viewer.role === "ADMIN" ? "/admin/reports" : "/dashboard");
-
-  const { error } = await searchParams;
+  const [viewer, { error, next: rawNext }] = await Promise.all([getViewer(), searchParams]);
+  const next = safePath(rawNext) ?? undefined;
+  if (viewer) redirect(next ?? (viewer.role === "ADMIN" ? "/admin/reports" : "/dashboard"));
 
   return (
     <main className="mx-auto max-w-[520px] px-7 pb-[90px] pt-16">
@@ -45,7 +45,7 @@ export default async function LoginPage({
           </p>
         ) : null}
 
-        <MagicLinkForm />
+        <MagicLinkForm next={next} />
 
         <p className="mt-6 text-[1.05em] text-muted">
           New here?{" "}

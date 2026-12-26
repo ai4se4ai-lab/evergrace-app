@@ -1,9 +1,16 @@
-networks:
-  evergrace-net:
-    driver: bridge
+# The whole platform on one machine:
+#
+#   docker compose up --build
+#
+#   App        http://localhost:3000
+#   Mailbox    http://localhost:8025   (sign-in links arrive here)
+#
+# Works without a .env file. For a real installation add the production
+# overlay; see docs/DEPLOYMENT.md.
 
-volumes:
-  pgdata:
+x-environment: &environment
+  DATABASE_URL: postgresql://evergrace:${POSTGRES_PASSWORD:-evergrace}@db:5432/evergrace
+  MEDIA_ROOT: /data/media
 
 services:
   db:
@@ -11,74 +18,70 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: evergrace
-      POSTGRES_PASSWORD: evergrace
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-evergrace}
       POSTGRES_DB: evergrace
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Postgres runs every file here, in filename order, but only once —
-      # the first time it initializes an empty pgdata volume. Adding a file
-      # here does nothing against an already-initialized volume; see
-      # database/init.sql for how to apply schema changes after that.
-      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
-    networks:
-      - evergrace-net
-    # No `ports:` mapping on purpose — db is reachable only from other
-    # services on evergrace-net. Add a temporary port mapping here only if
-    # you need a local DB client for debugging (see docs/DEPLOYMENT.md).
+    # No published port: only the other services can reach it.
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U evergrace -d evergrace"]
       interval: 5s
       timeout: 5s
       retries: 10
-    deploy:
-      resources:
-        limits:
-          cpus: "1.0"
-          memory: 512M
 
-  # Not started by `docker compose up` — build/dev tooling that needs the
-  # full node_modules (tsx, prisma CLI) that the `runner`-based `app` image
-  # doesn't ship. Run ad hoc, e.g.:
-  #   docker compose run --rm tools npx tsx prisma/seed.ts
-  tools:
+  # Catches every email so nothing leaves the machine.
+  mail:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAIL_PORT:-8025}:8025"
+
+  # Runs once, then exits: applies migrations, and fills an empty database.
+  migrate:
     build:
       context: .
-      target: builder
-    profiles: ["tools"]
-    env_file:
-      - .env
+      target: migrate
+    image: ${MIGRATE_IMAGE:-evergrace-migrate}
     environment:
-      DATABASE_URL: postgresql://evergrace:evergrace@db:5432/evergrace
+      <<: *environment
+      SEED: ${SEED:-auto}
+      SEED_DEMO_MEMBERS: ${SEED_DEMO_MEMBERS:-true}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@evergrace.example}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-EverGrace!Admin1}
+    volumes:
+      - media:/data/media
     depends_on:
       db:
         condition: service_healthy
-    networks:
-      - evergrace-net
 
   app:
     build:
       context: .
       target: runner
+    image: ${APP_IMAGE:-evergrace-app}
     restart: unless-stopped
+    # Optional integrations (Stripe, Mux) come from .env when there is one.
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
-      DATABASE_URL: postgresql://evergrace:evergrace@db:5432/evergrace
+      <<: *environment
+      APP_URL: ${APP_URL:-http://localhost:${APP_PORT:-3000}}
+      AUTH_SECRET: ${AUTH_SECRET:-local-docker-only-not-for-production}
+      CRON_SECRET: ${CRON_SECRET:-local-dev-cron-secret}
+      SMTP_HOST: ${SMTP_HOST:-mail}
+      SMTP_PORT: ${SMTP_PORT:-1025}
     ports:
-      - "3000:3000"
+      # This machine only, because the defaults above are public knowledge.
+      - "${BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-3000}:3000"
+    volumes:
+      - media:/data/media
     depends_on:
       db:
         condition: service_healthy
-    networks:
-      - evergrace-net
-    healthcheck:
-      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/api/health', r => process.exit(r.statusCode===200?0:1)).on('error', () => process.exit(1))"]
-      interval: 10s
-      timeout: 5s
-      start_period: 15s
-      retries: 5
-    deploy:
-      resources:
-        limits:
-          cpus: "1.0"
-          memory: 512M
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
+  media:

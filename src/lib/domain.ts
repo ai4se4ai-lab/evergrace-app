@@ -18,7 +18,7 @@ export type Plan = (typeof PLANS)[number];
 export const ACCESS_LEVELS = ["FREE", "MEMBERS", "PREMIUM"] as const;
 export type AccessLevel = (typeof ACCESS_LEVELS)[number];
 
-export const VIDEO_STATUSES = ["DRAFT", "PROCESSING", "PUBLISHED"] as const;
+export const VIDEO_STATUSES = ["DRAFT", "PROCESSING", "PUBLISHED", "FAILED"] as const;
 export type VideoStatus = (typeof VIDEO_STATUSES)[number];
 
 export const TRACKS = ["SEATED", "SUPPORTED", "ACTIVE"] as const;
@@ -151,34 +151,6 @@ export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-/**
- * A practice "streak" is the number of consecutive days ending today (or
- * yesterday, so an evening practitioner doesn't lose the streak overnight)
- * on which the member recorded any activity.
- */
-export function computeStreak(activityDates: Date[], now: Date = new Date()): number {
-  const days = new Set(activityDates.map(toDayKey));
-  if (days.size === 0) return 0;
-
-  const todayKey = toDayKey(now);
-  const cursor = new Date(now);
-  if (!days.has(todayKey)) {
-    cursor.setDate(cursor.getDate() - 1);
-    if (!days.has(toDayKey(cursor))) return 0;
-  }
-
-  let streak = 0;
-  while (days.has(toDayKey(cursor))) {
-    streak += 1;
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  return streak;
-}
-
-export function toDayKey(d: Date): string {
-  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-}
-
 // ---------------------------------------------------------------------------
 // Notification reason strings — built exactly as the prototype did (§6.8)
 // ---------------------------------------------------------------------------
@@ -227,7 +199,11 @@ export const STATUS_LABEL: Record<VideoStatus, string> = {
   DRAFT: "Draft",
   PROCESSING: "Processing",
   PUBLISHED: "Published",
+  FAILED: "Failed",
 };
+
+/** What staff may choose. Processing and Failed are set by the pipeline. */
+export const EDITABLE_STATUSES = ["DRAFT", "PUBLISHED"] as const satisfies VideoStatus[];
 
 export const MEMBER_STATUS_LABEL: Record<MemberStatus, string> = {
   ACTIVE: "Active",
@@ -274,6 +250,11 @@ export const MOOD_LABEL: Record<number, string> = {
   4: "Feeling good — nicely warmed up.",
   5: "Strong and ready — wonderful!",
 };
+
+/** A length in the whole minutes that staff forms use; never zero. */
+export function wholeMinutes(seconds: number): number {
+  return Math.max(1, Math.round(seconds / 60));
+}
 
 export function formatDuration(seconds: number): string {
   const mins = Math.round(seconds / 60);

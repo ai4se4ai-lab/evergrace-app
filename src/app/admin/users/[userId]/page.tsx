@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { MemberActions } from "@/components/admin/member-actions";
 import { MemberStatusBadge, PlanBadge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { site } from "@/content/site";
 import { requireAdmin } from "@/lib/auth";
-import { lastActiveLabel, MOOD_LABEL, TRACK_DESCRIPTION, TRACK_LABEL } from "@/lib/domain";
-import { getMemberDetail } from "@/lib/queries";
+import { lastActiveLabel, MOOD_LABEL, PLAN_LABEL, TRACK_DESCRIPTION, TRACK_LABEL } from "@/lib/domain";
+import { getMemberDetail, type MemberDetail } from "@/lib/queries";
 
 type Params = { params: Promise<{ userId: string }> };
 
@@ -33,8 +34,8 @@ const QUESTION_LABEL: Record<string, string> = {
 };
 
 /**
- * Read-only member detail. v1 has no destructive member actions (spec §6.11):
- * staff can see everything needed to support someone, and change nothing.
+ * Member detail. Staff can give a plan and suspend or restore access; both can
+ * be undone. Deleting an account stays with the member (spec §6.11).
  */
 export default async function AdminMemberDetailPage({ params }: Params) {
   await requireAdmin();
@@ -60,6 +61,7 @@ export default async function AdminMemberDetailPage({ params }: Params) {
             {member.age !== null ? <span>Age {member.age}</span> : null}
             <PlanBadge plan={member.plan} />
             <MemberStatusBadge status={member.status} />
+            {member.suspendedAt ? <strong className="text-warn">Suspended</strong> : null}
           </p>
         </div>
 
@@ -73,10 +75,21 @@ export default async function AdminMemberDetailPage({ params }: Params) {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
+        <Card className="lg:col-span-2">
+          <h3 className="m-0 mb-1 text-[1.4em]">Access</h3>
+          <p className="m-0 mb-5 text-muted">{describeBilling(member)}</p>
+          <MemberActions
+            userId={member.id}
+            name={member.name}
+            plan={member.plan}
+            suspended={member.suspendedAt !== null}
+          />
+        </Card>
+
         <Card>
           <h3 className="m-0 mb-1 text-[1.4em]">Track &amp; health check-in</h3>
           <p className="m-0 mb-5 text-muted">
-            Answered once at sign-up; the track follows from it.
+            The track follows from these answers.
           </p>
 
           {member.track ? (
@@ -227,6 +240,20 @@ export default async function AdminMemberDetailPage({ params }: Params) {
       </div>
     </div>
   );
+}
+
+function describeBilling({ plan, billing }: MemberDetail): string {
+  const label = PLAN_LABEL[plan];
+  if (!billing || plan === "BASIC") return `On ${label}. Nothing is being charged.`;
+  if (billing.provider === "comp") return `On ${label}, given by staff at no charge.`;
+  const source = billing.provider === "stripe" ? "paid through Stripe" : "in test billing";
+  const when = billing.currentPeriodEnd?.toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+  const next = billing.pendingPlan ? `moves to ${PLAN_LABEL[billing.pendingPlan]}` : "renews";
+  return `On ${label}, ${source}${when ? `; ${next} on ${when}` : ""}.`;
 }
 
 function Stat({ term, value }: { term: string; value: string | number }) {

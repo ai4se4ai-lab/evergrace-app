@@ -1,11 +1,19 @@
 /**
- * Seed data — ported from the prototype's inline arrays (README "Content
- * model"). Running this twice is safe: everything is upserted by a natural key.
+ * Demo content: the prototype's catalog, posts and people, completed so that
+ * every focus area has a video at every access level.
  *
  *   npm run db:seed
+ *
+ * Running it again is safe. It restores the demo rows and leaves alone the staff
+ * password, uploaded files and anything created since. SEED_DEMO_MEMBERS=false
+ * leaves out the fictional members, for a real installation.
  */
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+
+import { canView, type AccessLevel, type Plan } from "../src/lib/domain";
+import { addPeriod, PLAN_CENTS } from "../src/lib/billing/rules";
+import { createFootage } from "./footage";
 
 const prisma = new PrismaClient();
 
@@ -70,7 +78,9 @@ type SeedVideo = {
   stance: "SEATED" | "SUPPORTED" | "FREE_STANDING";
   minutes: number;
   access: "FREE" | "MEMBERS" | "PREMIUM";
-  status: "DRAFT" | "PROCESSING" | "PUBLISHED";
+  status: "DRAFT" | "PUBLISHED";
+  /** Days from now that Premium members have it to themselves. */
+  earlyAccessDays?: number;
 };
 
 const videos: SeedVideo[] = [
@@ -163,6 +173,91 @@ const videos: SeedVideo[] = [
     minutes: 10,
     access: "MEMBERS",
     status: "DRAFT",
+  },
+  {
+    title: "Three Calm Breaths",
+    summary: "Six minutes of slow belly breathing. The best place to begin if you feel tense or tired.",
+    category: "Breathing",
+    master: "Mei Lin",
+    level: 0,
+    intensity: "GENTLE",
+    stance: "SEATED",
+    minutes: 6,
+    access: "FREE",
+    status: "PUBLISHED",
+  },
+  {
+    title: "The Eight Silken Breaths",
+    summary: "A longer standing Qigong form that joins eight slow movements to eight full breaths.",
+    category: "Breathing",
+    master: "Mei Lin",
+    level: 2,
+    intensity: "GENTLE",
+    stance: "FREE_STANDING",
+    minutes: 18,
+    access: "PREMIUM",
+    status: "PUBLISHED",
+  },
+  {
+    title: "Getting Up From the Floor",
+    summary: "A step-by-step way to get back up using a sturdy chair. Everyone at home should know it.",
+    category: "Safety",
+    master: "Aiko Tanaka",
+    level: 0,
+    intensity: "GENTLE",
+    stance: "SUPPORTED",
+    minutes: 7,
+    access: "FREE",
+    status: "PUBLISHED",
+  },
+  {
+    title: "Steady on the Stairs",
+    summary: "Practise foot placement and handrail habits on a single step before you try the whole flight.",
+    category: "Safety",
+    master: "Aiko Tanaka",
+    level: 1,
+    intensity: "GENTLE",
+    stance: "SUPPORTED",
+    minutes: 10,
+    access: "MEMBERS",
+    status: "PUBLISHED",
+  },
+  {
+    title: "Loosen Hips & Knees",
+    summary: "Slow circles and slides that keep hips and knees moving easily, with a chair beside you.",
+    category: "Joint health",
+    master: "Mei Lin",
+    level: 1,
+    intensity: "GENTLE",
+    stance: "SUPPORTED",
+    minutes: 12,
+    access: "MEMBERS",
+    status: "PUBLISHED",
+  },
+  {
+    title: "Spiral Mobility Masterclass",
+    summary: "Whole-body turning movements from Tai Chi that free the spine, shoulders and hips together.",
+    category: "Joint health",
+    master: "Ken Ryu",
+    level: 2,
+    intensity: "MODERATE",
+    stance: "FREE_STANDING",
+    minutes: 16,
+    access: "PREMIUM",
+    status: "PUBLISHED",
+  },
+  {
+    title: "Walking Like Water",
+    summary: "Tai Chi walking, one slow step at a time, to make everyday walking feel steadier.",
+    category: "Balance",
+    master: "Ken Ryu",
+    level: 1,
+    intensity: "GENTLE",
+    stance: "FREE_STANDING",
+    minutes: 13,
+    access: "MEMBERS",
+    status: "PUBLISHED",
+    earlyAccessDays: 21,
   },
 ];
 
@@ -388,8 +483,12 @@ async function main() {
 
   // -- videos ---------------------------------------------------------------
   const videoBySlug = new Map<string, string>();
+  const levelCounts = new Map<number, number>();
   for (const [index, v] of videos.entries()) {
     const slug = slugify(v.title);
+    const levelOrder = v.level === null ? 0 : (levelCounts.get(v.level) ?? 0);
+    if (v.level !== null) levelCounts.set(v.level, levelOrder + 1);
+    const addedAt = daysAgo(90 - index * 6);
     const data = {
       title: v.title,
       slug,
@@ -402,18 +501,29 @@ async function main() {
       duration: v.minutes * MIN,
       access: v.access,
       status: v.status,
-      createdAt: daysAgo(60 - index * 7),
-      publishedAt: v.status === "PUBLISHED" ? daysAgo(60 - index * 7) : null,
+      createdAt: addedAt,
+      publishedAt: v.status === "PUBLISHED" ? addedAt : null,
+      levelOrder,
+      earlyAccessUntil: v.earlyAccessDays ? daysAgo(-v.earlyAccessDays) : null,
     };
-    const row = await prisma.video.upsert({ where: { slug }, update: data, create: data });
+    const existing = await prisma.video.findUnique({ where: { slug } });
+    // Keep a real file staff have added in place of the demo one.
+    const hasMedia = existing?.mediaKey || existing?.muxPlaybackId || existing?.sourceUrl;
+    const media = hasMedia ? {} : await createFootage(slug, v.category, v.minutes * MIN);
+    const row = await prisma.video.upsert({
+      where: { slug },
+      update: { ...data, ...media },
+      create: { ...data, ...media },
+    });
     videoBySlug.set(slug, row.id);
   }
 
   // -- syllabus + transcript on the flagship video --------------------------
   const flagshipId = videoBySlug.get(slugify("Seated Balance & Breathing"))!;
 
-  await prisma.chapter.deleteMany({ where: { videoId: flagshipId } });
-  for (const [ci, chapter] of syllabus.entries()) {
+  // Only when missing: replacing lessons would erase members' ticks.
+  const hasSyllabus = (await prisma.chapter.count({ where: { videoId: flagshipId } })) > 0;
+  for (const [ci, chapter] of hasSyllabus ? [] : syllabus.entries()) {
     await prisma.chapter.create({
       data: {
         videoId: flagshipId,
@@ -444,7 +554,8 @@ async function main() {
   const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? "EverGrace!Admin1";
   await prisma.user.upsert({
     where: { email: adminEmail },
-    update: { role: "ADMIN", passwordHash: await bcrypt.hash(adminPassword, 10) },
+    // Not the password: it may have been changed since.
+    update: { role: "ADMIN" },
     create: {
       email: adminEmail,
       name: "EverGrace Staff",
@@ -454,6 +565,31 @@ async function main() {
     },
   });
 
+  if (process.env.SEED_DEMO_MEMBERS !== "false") {
+    await seedMembers({ categoryByName, masterByName, levelByOrder, videoBySlug, flagshipId });
+  }
+  await seedMarketing();
+
+  console.log(`Done.
+  Staff login:  ${adminEmail} (password: SEED_ADMIN_PASSWORD, or the default in .env.example)
+  Demo member:  margaret-ellison@example.com (sign in from /login with an emailed link)`);
+}
+
+type Ids = {
+  categoryByName: Map<string, string>;
+  masterByName: Map<string, string>;
+  levelByOrder: Map<number, string>;
+  videoBySlug: Map<string, string>;
+  flagshipId: string;
+};
+
+async function seedMembers({
+  categoryByName,
+  masterByName,
+  levelByOrder,
+  videoBySlug,
+  flagshipId,
+}: Ids) {
   // -- member roster (the prototype's 12 people) ---------------------------
   const roster = [
     { name: "Margaret Ellison", age: 74, track: "SEATED", plan: "PREMIUM", joinedDaysAgo: 100, lastActiveDaysAgo: 0, progress: 82, sessions: 5 },
@@ -470,9 +606,7 @@ async function main() {
     { name: "James Underwood", age: 65, track: "ACTIVE", plan: "BASIC", joinedDaysAgo: 65, lastActiveDaysAgo: 9, progress: 30, sessions: 2 },
   ] as const;
 
-  const publishedVideoIds = [...videoBySlug.entries()]
-    .filter(([slug]) => slug !== slugify("Evening Wind-Down"))
-    .map(([, id]) => id);
+  const published = videos.filter((v) => v.status === "PUBLISHED" && !v.earlyAccessDays);
 
   for (const person of roster) {
     const email = `${slugify(person.name)}@example.com`;
@@ -511,24 +645,44 @@ async function main() {
       create: { userId: user.id, ...answers, computedTrack: person.track },
     });
 
-    // Progress spread across the videos they can see, averaging to `progress`.
-    const targets = publishedVideoIds.slice(0, person.sessions);
-    for (const [i, videoId] of targets.entries()) {
-      const video = await prisma.video.findUnique({ where: { id: videoId } });
-      if (!video) continue;
+    await seedSubscription(user.id, person.plan);
+
+    // Progress spread across videos their plan includes, averaging to `progress`.
+    const targets = published
+      .filter((v) => canView({ access: v.access as AccessLevel }, { plan: person.plan as Plan }))
+      .slice(0, person.sessions);
+    // Margaret practises daily; the others every third day.
+    const step = person.name === "Margaret Ellison" ? 1 : 3;
+    for (const [i, v] of targets.entries()) {
+      const videoId = videoBySlug.get(slugify(v.title))!;
       const percent = Math.max(
         1,
         Math.min(100, person.progress + (i % 2 === 0 ? -6 : 6) * (i > 0 ? 1 : 0)),
       );
+
+      let total = 0;
+      for (let visit = i; visit * step < 54; visit += targets.length) {
+        const ago = person.lastActiveDaysAgo + visit * step;
+        if (ago > person.joinedDaysAgo) break;
+        const seconds = 240 + ((visit * 137) % 420);
+        total += seconds;
+        const day = new Date(`${daysAgo(ago).toISOString().slice(0, 10)}T00:00:00Z`);
+        await prisma.practiceDay.upsert({
+          where: { userId_videoId_day: { userId: user.id, videoId, day } },
+          update: {},
+          create: { userId: user.id, videoId, day, seconds },
+        });
+      }
+
+      const watched = {
+        percent,
+        secondsWatched: Math.max(total, Math.round((percent / 100) * v.minutes * MIN)),
+        positionSeconds: Math.round((percent / 100) * v.minutes * MIN),
+      };
       await prisma.progress.upsert({
         where: { userId_videoId: { userId: user.id, videoId } },
-        update: { percent, secondsWatched: Math.round((percent / 100) * video.duration) },
-        create: {
-          userId: user.id,
-          videoId,
-          percent,
-          secondsWatched: Math.round((percent / 100) * video.duration),
-        },
+        update: watched,
+        create: { userId: user.id, videoId, ...watched },
       });
     }
 
@@ -575,19 +729,21 @@ async function main() {
         {
           userId: margaret.id,
           videoId: videoBySlug.get(slugify("Tai Chi Weight Shifts"))!,
+          dedupeKey: "demo:1",
           reason: "New from Master Ken Ryu",
           createdAt: new Date(Date.now() - 2 * 3600_000),
         },
         {
           userId: margaret.id,
           videoId: videoBySlug.get(slugify("Standing Tall: Wall-Supported Stances"))!,
+          dedupeKey: "demo:2",
           reason: "New in Balance",
           createdAt: daysAgo(1),
         },
       ],
     });
 
-    // A completed first chapter, so the syllabus shows real progress.
+    // Two of the first chapter's lessons done, so the syllabus shows real progress.
     const firstChapter = await prisma.chapter.findFirst({
       where: { videoId: flagshipId, order: 0 },
       include: { lessons: { orderBy: { order: "asc" } } },
@@ -603,6 +759,38 @@ async function main() {
     }
   }
 
+}
+
+/** A paid plan as if bought in test billing 18 days ago. */
+async function seedSubscription(userId: string, plan: Plan) {
+  if (plan === "BASIC") return;
+  const startedAt = daysAgo(18);
+  await prisma.subscription.upsert({
+    where: { userId },
+    update: {},
+    create: {
+      userId,
+      provider: "local",
+      plan,
+      status: "ACTIVE",
+      currentPeriodEnd: addPeriod(startedAt),
+    },
+  });
+  await prisma.invoice.upsert({
+    where: { externalId: `demo_${userId}` },
+    update: {},
+    create: {
+      userId,
+      externalId: `demo_${userId}`,
+      provider: "local",
+      description: `${plan === "PREMIUM" ? "Premium" : "Member"} plan started`,
+      amountCents: PLAN_CENTS[plan],
+      createdAt: startedAt,
+    },
+  });
+}
+
+async function seedMarketing() {
   // -- marketing content ---------------------------------------------------
   for (const [i, member] of team.entries()) {
     const existing = await prisma.teamMember.findFirst({ where: { name: member.name } });
@@ -626,11 +814,6 @@ async function main() {
     };
     await prisma.blogPost.upsert({ where: { slug }, update: data, create: data });
   }
-
-  console.log(`Done.
-  Admin login:  ${adminEmail} / ${adminPassword}
-  Demo member:  margaret-ellison@example.com  (sign in from /login — the magic
-                link is printed to this console in local mode)`);
 }
 
 main()

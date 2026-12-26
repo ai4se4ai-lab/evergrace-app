@@ -2,14 +2,15 @@ import "server-only";
 
 import { prisma } from "./db";
 import type { Viewer } from "./auth";
+import { evaluateAccess, inEarlyAccess } from "./access";
+import { PAGE_SIZE, toOrderBy, toWhere, type CatalogFilters } from "./catalog";
 import {
   ACCESS_LABEL,
-  canView,
-  computeStreak,
   deriveMemberStatus,
   formatDuration,
   INTENSITY_LABEL,
   STANCE_LABEL,
+  stancesForTrack,
   type AccessLevel,
   type Intensity,
   type MemberStatus,
@@ -17,7 +18,10 @@ import {
   type Stance,
   type Track,
   type VideoStatus,
+  wholeMinutes,
 } from "./domain";
+import { resolvePlayback, resolvePoster, type Playback } from "./media";
+import { localDay, streakFromDays, weeklyMinutes } from "./practice";
 import { serializeTranscript } from "./transcript";
 import type { RosterFilter } from "./validation";
 
@@ -43,15 +47,18 @@ export type VideoCard = {
   metaLine: string;
   durationLabel: string;
   accessLabel: string;
-  locked: boolean;
+  /** Why this viewer cannot play it, or null when they can. */
+  lock: Lock | null;
+  /** ISO date while the video is Premium-only ahead of its general release. */
+  earlyAccessUntil: string | null;
   percent: number;
 };
 
-export type CatalogFilters = {
-  focus?: string;
-  intensity?: string;
-  stance?: string;
-  master?: string;
+/** An access decision in a form that can be sent to the browser. */
+export type Lock = {
+  reason: "PLAN" | "EARLY_ACCESS" | "SAFETY";
+  requiredPlan?: Plan;
+  opensAt?: string;
 };
 
 const videoInclude = {
@@ -71,10 +78,32 @@ type VideoRow = {
   access: string;
   status: string;
   thumbnailUrl: string | null;
+  muxPlaybackId: string | null;
+  earlyAccessUntil: Date | null;
   category: { name: string };
   master: { name: string } | null;
   level: { name: string } | null;
 };
+
+export function lockFor(
+  video: { access: string; intensity: string; earlyAccessUntil: Date | null },
+  viewer: Viewer | null,
+): Lock | null {
+  const decision = evaluateAccess(
+    {
+      access: video.access as AccessLevel,
+      intensity: video.intensity as Intensity,
+      earlyAccessUntil: video.earlyAccessUntil,
+    },
+    viewer,
+  );
+  if (decision.allowed) return null;
+  return {
+    reason: decision.reason,
+    requiredPlan: decision.requiredPlan,
+    opensAt: decision.opensAt?.toISOString(),
+  };
+}
 
 function toCard(video: VideoRow, viewer: Viewer | null, percent = 0): VideoCard {
   const access = video.access as AccessLevel;
@@ -94,7 +123,7 @@ function toCard(video: VideoRow, viewer: Viewer | null, percent = 0): VideoCard 
     durationSeconds: video.duration,
     access,
     status: video.status as VideoStatus,
-    thumbnailUrl: video.thumbnailUrl,
+    thumbnailUrl: resolvePoster(video),
     metaLine: [
       INTENSITY_LABEL[intensity],
       STANCE_LABEL[stance],
@@ -103,55 +132,70 @@ function toCard(video: VideoRow, viewer: Viewer | null, percent = 0): VideoCard 
     ].join(" · "),
     durationLabel: formatDuration(video.duration),
     accessLabel: ACCESS_LABEL[access],
-    locked: !canView({ access }, viewer),
+    lock: lockFor(video, viewer),
+    earlyAccessUntil: inEarlyAccess(video, new Date()) ? video.earlyAccessUntil!.toISOString() : null,
     percent,
   };
 }
 
+export type CatalogPage = {
+  videos: (VideoCard & { saved: Record<string, boolean> })[];
+  total: number;
+  page: number;
+  pages: number;
+};
+
 export async function getCatalog(
   filters: CatalogFilters,
   viewer: Viewer | null,
-): Promise<(VideoCard & { saved: Record<string, boolean> })[]> {
-  const videos = await prisma.video.findMany({
-    where: {
-      status: "PUBLISHED",
-      ...(filters.focus && filters.focus !== "Seated"
-        ? { category: { name: filters.focus } }
-        : {}),
-      ...(filters.focus === "Seated" ? { stance: "SEATED" } : {}),
-      ...(filters.intensity ? { intensity: filters.intensity } : {}),
-      ...(filters.stance ? { stance: filters.stance } : {}),
-      ...(filters.master ? { master: { name: filters.master } } : {}),
-    },
-    include: videoInclude,
-    orderBy: [{ createdAt: "asc" }],
-  });
+): Promise<CatalogPage> {
+  const where = toWhere(filters);
+  const total = await prisma.video.count({ where });
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Math.min(filters.page, pages);
 
+  const rows = await prisma.video.findMany({
+    where,
+    include: videoInclude,
+    orderBy: toOrderBy(filters.sort),
+    skip: (page - 1) * PAGE_SIZE,
+    take: PAGE_SIZE,
+  });
+  const ids = rows.map((row) => row.id);
   const [progress, saved] = await Promise.all([
-    viewer ? progressMap(viewer.id) : new Map<string, number>(),
-    viewer ? savedMap(viewer.id) : new Map<string, Record<string, boolean>>(),
+    viewer ? progressMap(viewer.id, ids) : new Map<string, number>(),
+    viewer ? savedMap(viewer.id, ids) : new Map<string, Record<string, boolean>>(),
   ]);
-  return videos.map((v) => ({
-    ...toCard(v, viewer, progress.get(v.id) ?? 0),
-    saved: saved.get(v.id) ?? {},
-  }));
+  return {
+    videos: rows.map((v) => ({
+      ...toCard(v, viewer, progress.get(v.id) ?? 0),
+      saved: saved.get(v.id) ?? {},
+    })),
+    total,
+    page,
+    pages,
+  };
 }
 
 export async function getCatalogFacets() {
-  const [categories, masters] = await Promise.all([
+  const [categories, masters, levels] = await Promise.all([
     prisma.category.findMany({ orderBy: { name: "asc" } }),
     prisma.master.findMany({ orderBy: { name: "asc" } }),
+    prisma.level.findMany({ orderBy: { order: "asc" } }),
   ]);
-  return { categories, masters };
+  return { categories, masters, levels };
 }
 
-async function progressMap(userId: string): Promise<Map<string, number>> {
-  const rows = await prisma.progress.findMany({ where: { userId } });
+async function progressMap(userId: string, videoIds: string[]): Promise<Map<string, number>> {
+  const rows = await prisma.progress.findMany({ where: { userId, videoId: { in: videoIds } } });
   return new Map(rows.map((r) => [r.videoId, r.percent]));
 }
 
-async function savedMap(userId: string): Promise<Map<string, Record<string, boolean>>> {
-  const rows = await prisma.savedVideo.findMany({ where: { userId } });
+async function savedMap(
+  userId: string,
+  videoIds: string[],
+): Promise<Map<string, Record<string, boolean>>> {
+  const rows = await prisma.savedVideo.findMany({ where: { userId, videoId: { in: videoIds } } });
   const map = new Map<string, Record<string, boolean>>();
   for (const row of rows) {
     const entry = map.get(row.videoId) ?? {};
@@ -166,9 +210,9 @@ async function savedMap(userId: string): Promise<Map<string, Record<string, bool
 // ---------------------------------------------------------------------------
 
 export type VideoDetail = VideoCard & {
-  sourceUrl: string | null;
-  muxPlaybackId: string | null;
-  secondsWatched: number;
+  /** Null when locked, or when the video has no file yet. */
+  playback: Playback | null;
+  positionSeconds: number;
   transcript: { id: string; startSeconds: number; timecode: string; text: string }[];
   chapters: {
     id: string;
@@ -210,7 +254,6 @@ export async function getVideoDetail(
 
   const doneIds = new Set(completions.map((c) => c.lessonId));
   const card = toCard(video, viewer, progress?.percent ?? 0);
-  const locked = card.locked;
 
   let lessonsTotal = 0;
   let lessonsDone = 0;
@@ -239,9 +282,8 @@ export async function getVideoDetail(
     ...card,
     // A locked video never receives a playable source — the lock is enforced on
     // the server, not by hiding a play button (spec §6.7).
-    sourceUrl: locked ? null : video.sourceUrl,
-    muxPlaybackId: locked ? null : video.muxPlaybackId,
-    secondsWatched: progress?.secondsWatched ?? 0,
+    playback: card.lock ? null : resolvePlayback(video),
+    positionSeconds: progress?.positionSeconds ?? 0,
     transcript: video.transcriptLines.map((line) => ({
       id: line.id,
       startSeconds: line.startSeconds,
@@ -276,15 +318,15 @@ export type DashboardData = {
 };
 
 export async function getDashboardData(viewer: Viewer): Promise<DashboardData> {
-  const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const today = localDay(new Date(), viewer.timezone);
 
-  const [progressRows, completions, moods, categories, masters, levels, follows, savedRows] =
+  const [progressRows, practice, completions, moods, categories, masters, levels, follows, savedRows] =
     await Promise.all([
       prisma.progress.findMany({
         where: { userId: viewer.id },
         include: { video: { include: videoInclude } },
       }),
+      getPractice(viewer.id),
       prisma.lessonCompletion.findMany({ where: { userId: viewer.id } }),
       prisma.moodCheckIn.findMany({
         where: { userId: viewer.id },
@@ -296,31 +338,24 @@ export async function getDashboardData(viewer: Viewer): Promise<DashboardData> {
       prisma.level.findMany({ orderBy: { order: "asc" } }),
       prisma.follow.findMany({ where: { userId: viewer.id } }),
       prisma.savedVideo.findMany({
-        where: { userId: viewer.id },
+        where: { userId: viewer.id, video: { status: "PUBLISHED" } },
         include: { video: { include: videoInclude } },
       }),
     ]);
 
   // --- stats ---------------------------------------------------------------
-  const minutesThisMonth = Math.round(
-    progressRows
-      .filter((p) => p.updatedAt >= monthStart)
-      .reduce((sum, p) => sum + p.secondsWatched, 0) / 60,
-  );
+  const month = today.slice(0, 7);
   const stats = {
-    streak: computeStreak(progressRows.map((p) => p.updatedAt), now),
-    minutesThisMonth,
+    streak: streakFromDays(practice.map((row) => row.day), today),
+    minutesThisMonth: toMinutes(practice.filter((row) => row.day.startsWith(month))),
     sessions: progressRows.filter((p) => p.percent > 0).length,
     lessonsComplete: completions.length,
   };
 
   // --- charts --------------------------------------------------------------
-  const weeklyMinutes = buildWeeklyMinutes(progressRows, now);
-
   const byCategory = new Map<string, number>();
-  for (const row of progressRows) {
-    const key = row.video.category.name;
-    byCategory.set(key, (byCategory.get(key) ?? 0) + row.secondsWatched);
+  for (const row of practice) {
+    byCategory.set(row.category, (byCategory.get(row.category) ?? 0) + row.seconds);
   }
   const totalSeconds = [...byCategory.values()].reduce((a, b) => a + b, 0);
   const focusBreakdown = [...byCategory.entries()]
@@ -332,7 +367,7 @@ export async function getDashboardData(viewer: Viewer): Promise<DashboardData> {
     .sort((a, b) => b.minutes - a.minutes);
 
   // --- today's suggested session ------------------------------------------
-  const suggested = await getSuggestedSession(viewer, progressRows.map((p) => p.videoId));
+  const suggested = await getSuggestedSession(viewer, progressRows);
 
   // --- follows -------------------------------------------------------------
   const followedCategoryIds = new Set(follows.filter((f) => f.categoryId).map((f) => f.categoryId!));
@@ -352,7 +387,7 @@ export async function getDashboardData(viewer: Viewer): Promise<DashboardData> {
             ],
           },
           include: videoInclude,
-          orderBy: { createdAt: "desc" },
+          orderBy: toOrderBy("newest"),
         })
       : [];
 
@@ -393,10 +428,11 @@ export async function getDashboardData(viewer: Viewer): Promise<DashboardData> {
 
   return {
     stats,
-    weeklyMinutes,
+    weeklyMinutes: weeklyMinutes(practice, today),
     focusBreakdown,
     suggested,
-    mood: moods[0]?.score ?? null,
+    // Yesterday's answer is not today's.
+    mood: moods[0] && localDay(moods[0].createdAt, viewer.timezone) === today ? moods[0].score : null,
     follows: {
       categories: categories.map((c) => ({
         id: c.id,
@@ -417,55 +453,52 @@ export async function getDashboardData(viewer: Viewer): Promise<DashboardData> {
   };
 }
 
-/** Last 8 ISO weeks of practice minutes (spec §6.4). */
-function buildWeeklyMinutes(
-  rows: { updatedAt: Date; secondsWatched: number }[],
-  now: Date,
-): { week: string; minutes: number }[] {
-  const buckets: { week: string; minutes: number }[] = [];
-  for (let i = 7; i >= 0; i -= 1) {
-    const end = new Date(now);
-    end.setDate(end.getDate() - i * 7);
-    const start = new Date(end);
-    start.setDate(start.getDate() - 7);
-    const seconds = rows
-      .filter((r) => r.updatedAt > start && r.updatedAt <= end)
-      .reduce((sum, r) => sum + r.secondsWatched, 0);
-    buckets.push({ week: `W${8 - i}`, minutes: Math.round(seconds / 60) });
-  }
-  return buckets;
+type PracticeRow = { day: string; seconds: number; category: string };
+
+async function getPractice(userId: string): Promise<PracticeRow[]> {
+  const rows = await prisma.practiceDay.findMany({
+    where: { userId },
+    include: { video: { select: { category: { select: { name: true } } } } },
+  });
+  return rows.map((row) => ({
+    day: row.day.toISOString().slice(0, 10),
+    seconds: row.seconds,
+    category: row.video.category.name,
+  }));
 }
 
-/** First published video matching the member's track that they haven't started. */
+function toMinutes(rows: { seconds: number }[]): number {
+  return Math.round(rows.reduce((sum, row) => sum + row.seconds, 0) / 60);
+}
+
+/**
+ * The next session for this member: first one they have already begun, then one
+ * they have not, then a favourite to repeat. Only videos they can actually play,
+ * so the main button on the dashboard never leads to a locked page.
+ */
 async function getSuggestedSession(
   viewer: Viewer,
-  startedVideoIds: string[],
+  progress: { videoId: string; percent: number; updatedAt: Date }[],
 ): Promise<VideoCard | null> {
-  const stance = viewer.track ? trackStance(viewer.track) : undefined;
+  const candidates = await prisma.video.findMany({
+    where: {
+      status: "PUBLISHED",
+      ...(viewer.track ? { stance: { in: stancesForTrack(viewer.track) } } : {}),
+    },
+    include: videoInclude,
+    orderBy: toOrderBy("recommended"),
+  });
+  const percent = new Map(progress.map((row) => [row.videoId, row.percent]));
+  const playable = candidates
+    .map((video) => toCard(video, viewer, percent.get(video.id) ?? 0))
+    .filter((card) => card.lock === null);
 
-  const video =
-    (await prisma.video.findFirst({
-      where: {
-        status: "PUBLISHED",
-        id: { notIn: startedVideoIds },
-        ...(stance ? { stance: { in: stance } } : {}),
-      },
-      include: videoInclude,
-      orderBy: [{ level: { order: "asc" } }, { createdAt: "asc" }],
-    })) ??
-    (await prisma.video.findFirst({
-      where: { status: "PUBLISHED", ...(stance ? { stance: { in: stance } } : {}) },
-      include: videoInclude,
-      orderBy: { createdAt: "asc" },
-    }));
-
-  return video ? toCard(video, viewer) : null;
-}
-
-function trackStance(track: Track): Stance[] {
-  if (track === "SEATED") return ["SEATED"];
-  if (track === "SUPPORTED") return ["SEATED", "SUPPORTED"];
-  return ["SEATED", "SUPPORTED", "FREE_STANDING"];
+  const lastOpened = [...progress].sort((a, b) => +b.updatedAt - +a.updatedAt);
+  const unfinished = lastOpened
+    .filter((row) => row.percent > 0 && row.percent < 90)
+    .map((row) => playable.find((card) => card.id === row.videoId))
+    .find(Boolean);
+  return unfinished ?? playable.find((card) => card.percent === 0) ?? playable[0] ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -475,37 +508,52 @@ function trackStance(track: Track): Stance[] {
 export type NotificationItem = {
   id: string;
   title: string;
-  slug: string;
   reason: string;
   createdAt: string;
   read: boolean;
-  accessLabel: string;
-  locked: boolean;
+  /** Absent for announcements. */
+  video: { slug: string; access: AccessLevel; accessLabel: string; lock: Lock | null } | null;
 };
 
-export async function getNotifications(viewer: Viewer): Promise<{
-  items: NotificationItem[];
-  unread: number;
-}> {
-  const rows = await prisma.notification.findMany({
-    where: { userId: viewer.id },
-    include: { video: true },
-    orderBy: { createdAt: "desc" },
-    take: 30,
-  });
+export async function getNotifications(
+  viewer: Viewer,
+  { take = 20, skip = 0 } = {},
+): Promise<{ items: NotificationItem[]; unread: number; total: number }> {
+  // A video taken back to draft keeps its notices, but they would lead nowhere.
+  const where = {
+    userId: viewer.id,
+    OR: [{ videoId: null }, { video: { status: "PUBLISHED" } }],
+  };
+  const [rows, unread, total] = await Promise.all([
+    prisma.notification.findMany({
+      where,
+      include: { video: true },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take,
+      skip,
+    }),
+    prisma.notification.count({ where: { ...where, read: false } }),
+    prisma.notification.count({ where }),
+  ]);
 
   return {
-    items: rows.map((n) => ({
+    items: rows.map(({ video, ...n }) => ({
       id: n.id,
-      title: n.video.title,
-      slug: n.video.slug,
+      title: n.title ?? video?.title ?? "",
       reason: n.reason,
       createdAt: n.createdAt.toISOString(),
       read: n.read,
-      accessLabel: ACCESS_LABEL[n.video.access as AccessLevel],
-      locked: !canView({ access: n.video.access as AccessLevel }, viewer),
+      video: video
+        ? {
+            slug: video.slug,
+            access: video.access as AccessLevel,
+            accessLabel: ACCESS_LABEL[video.access as AccessLevel],
+            lock: lockFor(video, viewer),
+          }
+        : null,
     })),
-    unread: rows.filter((n) => !n.read).length,
+    unread,
+    total,
   };
 }
 
@@ -525,13 +573,19 @@ export type RosterRow = {
   progress: number;
   lastActiveAt: Date;
   status: MemberStatus;
+  suspended: boolean;
 };
 
 export async function getRoster(filter: RosterFilter): Promise<RosterRow[]> {
   const users = await prisma.user.findMany({
     where: {
       role: "MEMBER",
-      ...(filter.name ? { name: { contains: filter.name } } : {}),
+      ...(filter.name ? {
+            OR: [
+              { name: { contains: filter.name, mode: "insensitive" as const } },
+              { email: { contains: filter.name, mode: "insensitive" as const } },
+            ],
+          } : {}),
       ...(filter.track ? { track: filter.track } : {}),
       ...(filter.plan ? { plan: filter.plan } : {}),
       ...(filter.ageMin !== undefined || filter.ageMax !== undefined
@@ -567,6 +621,7 @@ export async function getRoster(filter: RosterFilter): Promise<RosterRow[]> {
       progress: averageProgress,
       lastActiveAt: user.lastActiveAt,
       status: deriveMemberStatus({ lastActiveAt: user.lastActiveAt, averageProgress }, now),
+      suspended: user.suspendedAt !== null,
     };
   });
 }
@@ -588,7 +643,7 @@ export async function getReportSummary(): Promise<ReportSummary> {
   const [totalMembers, activeThisWeek, progressAgg, members] = await Promise.all([
     prisma.user.count({ where: { role: "MEMBER" } }),
     prisma.user.count({ where: { role: "MEMBER", lastActiveAt: { gte: weekAgo } } }),
-    prisma.progress.aggregate({ _avg: { percent: true } }),
+    prisma.progress.aggregate({ where: { user: { role: "MEMBER" } }, _avg: { percent: true } }),
     prisma.user.findMany({
       where: { role: "MEMBER" },
       select: { createdAt: true, lastActiveAt: true },
@@ -635,6 +690,8 @@ export async function getAdminCatalog() {
     durationLabel: formatDuration(v.duration),
     access: v.access as AccessLevel,
     status: v.status as VideoStatus,
+    mediaError: v.mediaError,
+    earlyAccessUntil: v.earlyAccessUntil,
   }));
 }
 
@@ -670,9 +727,13 @@ export async function getVideoForEdit(videoId: string) {
     status: video.status as VideoStatus,
     intensity: video.intensity as Intensity,
     stance: video.stance as Stance,
-    durationMinutes: Math.round(video.duration / 60),
+    durationMinutes: wholeMinutes(video.duration),
     sourceUrl: video.sourceUrl,
     muxPlaybackId: video.muxPlaybackId,
+    hasUpload: Boolean(video.mediaKey ?? video.muxPlaybackId),
+    thumbnailUrl: video.thumbnailUrl,
+    mediaError: video.mediaError,
+    earlyAccessUntil: video.earlyAccessUntil?.toISOString().slice(0, 10) ?? "",
     createdAt: video.createdAt,
     publishedAt: video.publishedAt,
     counts: video._count,
@@ -682,7 +743,7 @@ export async function getVideoForEdit(videoId: string) {
       lessons: chapter.lessons.map((lesson) => ({
         id: lesson.id,
         title: lesson.title,
-        durationMinutes: Math.round(lesson.duration / 60),
+        durationMinutes: wholeMinutes(lesson.duration),
         completions: lesson._count.completions,
       })),
     })),
@@ -703,6 +764,8 @@ export async function getMemberDetail(userId: string) {
     where: { id: userId },
     include: {
       healthAnswers: true,
+      subscription: true,
+      practiceDays: true,
       progress: { include: { video: { include: videoInclude } }, orderBy: { updatedAt: "desc" } },
       follows: { include: { category: true, master: true, level: true } },
       moodCheckIns: { orderBy: { createdAt: "desc" }, take: 10 },
@@ -727,14 +790,23 @@ export async function getMemberDetail(userId: string) {
     track: (user.track as Track | null) ?? null,
     createdAt: user.createdAt,
     lastActiveAt: user.lastActiveAt,
+    suspendedAt: user.suspendedAt,
+    billing: user.subscription
+      ? {
+          provider: user.subscription.provider,
+          currentPeriodEnd: user.subscription.currentPeriodEnd,
+          pendingPlan: user.subscription.pendingPlan as Plan | null,
+        }
+      : null,
     status: deriveMemberStatus({ lastActiveAt: user.lastActiveAt, averageProgress }),
     averageProgress,
-    totalMinutes: Math.round(
-      user.progress.reduce((sum, p) => sum + p.secondsWatched, 0) / 60,
-    ),
+    totalMinutes: toMinutes(user.practiceDays),
     sessions: user.progress.filter((p) => p.percent > 0).length,
     lessonsComplete: user.lessonCompletions.length,
-    streak: computeStreak(user.progress.map((p) => p.updatedAt)),
+    streak: streakFromDays(
+      user.practiceDays.map((row) => row.day.toISOString().slice(0, 10)),
+      localDay(new Date(), user.timezone),
+    ),
     healthAnswers: user.healthAnswers,
     progress: user.progress.map((row) => ({
       id: row.id,
@@ -764,7 +836,7 @@ export async function getMemberDetail(userId: string) {
     })),
     notifications: user.notifications.map((row) => ({
       id: row.id,
-      title: row.video.title,
+      title: row.title ?? row.video?.title ?? "",
       reason: row.reason,
       read: row.read,
       createdAt: row.createdAt,
@@ -774,29 +846,11 @@ export async function getMemberDetail(userId: string) {
 
 export type MemberDetail = NonNullable<Awaited<ReturnType<typeof getMemberDetail>>>;
 
-/** Reference data and marketing content, with usage counts for delete guards. */
-export async function getContentLists() {
-  const [categories, masters, posts, team] = await Promise.all([
-    prisma.category.findMany({
-      orderBy: { name: "asc" },
-      include: { _count: { select: { videos: true, follows: true } } },
-    }),
-    prisma.master.findMany({
-      orderBy: { name: "asc" },
-      include: { _count: { select: { videos: true, follows: true } } },
-    }),
-    prisma.blogPost.findMany({ orderBy: { publishedAt: "desc" } }),
-    prisma.teamMember.findMany({ orderBy: { order: "asc" } }),
-  ]);
-
-  return { categories, masters, posts, team };
-}
-
 export async function getLevelsWithVideos() {
   const [levels, videos] = await Promise.all([
     prisma.level.findMany({
       orderBy: { order: "asc" },
-      include: { videos: { orderBy: { createdAt: "asc" } } },
+      include: { videos: { orderBy: [{ levelOrder: "asc" }, { createdAt: "asc" }] } },
     }),
     prisma.video.findMany({ orderBy: { title: "asc" } }),
   ]);

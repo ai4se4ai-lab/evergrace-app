@@ -2,66 +2,77 @@
 
 import * as Popover from "@radix-ui/react-popover";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 
-import { BellIcon, PlayIcon } from "@/components/icons";
-import { usePlanModal } from "@/components/plan-modal";
+import { BellIcon } from "@/components/icons";
+import { NotificationRow } from "@/components/notification-row";
 import type { NotificationItem } from "@/lib/queries";
-import { relativeTime, type AccessLevel } from "@/lib/domain";
-import { cn } from "@/lib/utils";
 
 type Payload = { items: NotificationItem[]; unread: number };
+export const NOTIFICATIONS_KEY = ["notifications"];
 
-/** Header bell with unread badge, polling /api/notifications (spec §6.8). */
+async function request(init?: RequestInit): Promise<Payload> {
+  const response = await fetch("/api/notifications", init);
+  if (!response.ok) throw new Error("Could not load notifications");
+  return response.json();
+}
+
+/**
+ * Header bell with unread badge (spec §6.8). New items arrive over server-sent
+ * events; the slow poll covers networks that block long-lived connections.
+ */
 export function NotificationBell() {
-  const router = useRouter();
   const queryClient = useQueryClient();
-  const planModal = usePlanModal();
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
 
   const { data } = useQuery<Payload>({
-    queryKey: ["notifications"],
-    queryFn: async () => {
-      const response = await fetch("/api/notifications");
-      if (!response.ok) throw new Error("Could not load notifications");
-      return response.json();
-    },
-    refetchInterval: 60_000,
+    queryKey: NOTIFICATIONS_KEY,
+    queryFn: () => request(),
+    refetchInterval: 120_000,
   });
 
-  const markAllRead = useMutation({
-    mutationFn: async () => {
-      const response = await fetch("/api/notifications", { method: "PATCH" });
-      if (!response.ok) throw new Error("Could not mark notifications read");
-      return response.json() as Promise<Payload>;
-    },
-    onSuccess: (fresh) => queryClient.setQueryData(["notifications"], fresh),
+  useEffect(() => {
+    const source = new EventSource("/api/notifications/stream");
+    const refresh = () => void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY });
+    source.addEventListener("update", refresh);
+    // After a dropped connection, fetch whatever arrived in between.
+    let opened = false;
+    source.onopen = () => {
+      if (opened) refresh();
+      opened = true;
+    };
+    return () => source.close();
+  }, [queryClient]);
+
+  // Following a notification leaves the panel over the new page otherwise.
+  useEffect(() => setOpen(false), [pathname]);
+
+  const markRead = useMutation({
+    mutationFn: (id?: string) =>
+      request({
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      }),
+    onSuccess: (fresh) => queryClient.setQueryData(NOTIFICATIONS_KEY, fresh),
   });
 
   const items = data?.items ?? [];
   const unread = data?.unread ?? 0;
 
-  function openNotification(item: NotificationItem) {
-    if (item.locked) {
-      planModal.open({
-        title: item.title,
-        access: accessFromLabel(item.accessLabel),
-        returnTo: `/library/${item.slug}`,
-      });
-      return;
-    }
-    router.push(`/library/${item.slug}`);
-  }
-
   return (
-    <Popover.Root>
+    <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
-        aria-label={unread > 0 ? `Notifications (${unread} unread)` : "Notifications"}
         className="relative flex h-[52px] w-[52px] items-center justify-center rounded-xl border-2 border-line text-fg hover:bg-accent-soft"
       >
         <BellIcon />
+        <span className="sr-only">{unread > 0 ? `Notifications (${unread} unread)` : "Notifications"}</span>
         {unread > 0 ? (
-          <span className="absolute -right-1.5 -top-1.5 flex h-[22px] min-w-[22px] items-center justify-center rounded-full border-2 border-surface bg-[#c0442f] px-1.5 text-[0.78em] font-extrabold text-white">
-            {unread}
+          <span aria-hidden className="absolute -right-1.5 -top-1.5 flex h-[22px] min-w-[22px] items-center justify-center rounded-full border-2 border-surface bg-[#b03a26] px-1.5 text-[0.78em] font-extrabold text-white">
+            {unread > 99 ? "99+" : unread}
           </span>
         ) : null}
       </Popover.Trigger>
@@ -70,6 +81,7 @@ export function NotificationBell() {
         <Popover.Content
           align="end"
           sideOffset={12}
+          aria-label="Notifications"
           className="z-[60] w-[400px] max-w-[calc(100vw-32px)] overflow-hidden rounded-card border-2 border-line bg-surface shadow-modal"
         >
           <div className="flex items-center justify-between border-b border-line px-5 py-4">
@@ -77,8 +89,8 @@ export function NotificationBell() {
             {unread > 0 ? (
               <button
                 type="button"
-                onClick={() => markAllRead.mutate()}
-                disabled={markAllRead.isPending}
+                onClick={() => markRead.mutate(undefined)}
+                disabled={markRead.isPending}
                 className="font-bold text-[0.95em] text-accent-dark hover:underline"
               >
                 Mark all read
@@ -94,52 +106,18 @@ export function NotificationBell() {
               </p>
             ) : (
               items.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => openNotification(item)}
-                  className={cn(
-                    "flex w-full items-start gap-3 border-b border-line px-4 py-3.5 text-left",
-                    !item.read && "bg-accent-soft/50",
-                  )}
-                >
-                  <span className="flex h-10 w-10 flex-none items-center justify-center rounded-[10px] bg-accent-soft text-accent">
-                    <PlayIcon size={20} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <strong className="text-[1.02em]">{item.title}</strong>
-                      <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-[0.8em] font-bold text-accent-dark">
-                        {item.accessLabel}
-                      </span>
-                    </span>
-                    <span className="mt-0.5 block text-[0.95em] text-muted">
-                      {item.reason} · {relativeTime(new Date(item.createdAt))}
-                    </span>
-                    {item.locked ? (
-                      <span className="mt-1 inline-block font-bold text-[0.9em] text-warn">
-                        🔒 Upgrade to watch
-                      </span>
-                    ) : null}
-                  </span>
-                  {!item.read ? (
-                    <span
-                      className="mt-1.5 h-2.5 w-2.5 flex-none rounded-full bg-accent"
-                      aria-label="Unread"
-                    />
-                  ) : null}
-                </button>
+                <NotificationRow key={item.id} item={item} onRead={(id) => markRead.mutate(id)} />
               ))
             )}
           </div>
+          <Link
+            href="/notifications"
+            className="block px-5 py-3.5 text-center font-bold text-accent-dark hover:bg-accent-soft"
+          >
+            See all notifications
+          </Link>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
   );
-}
-
-function accessFromLabel(label: string): AccessLevel {
-  if (label === "Premium") return "PREMIUM";
-  if (label === "Members") return "MEMBERS";
-  return "FREE";
 }

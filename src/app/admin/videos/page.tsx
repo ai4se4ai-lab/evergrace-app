@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { CatalogTable } from "@/components/admin/catalog-table";
+import { ExportLinks } from "@/components/admin/export-links";
 import { VideoSubTabs } from "@/components/admin/video-sub-tabs";
-import { DownloadIcon, PlusIcon } from "@/components/icons";
+import { PlusIcon } from "@/components/icons";
 import { buttonClass } from "@/components/ui/button";
 import { Card, SectionHeading } from "@/components/ui/card";
 import { prisma } from "@/lib/db";
@@ -21,14 +22,7 @@ export default async function AdminVideosPage() {
       <Card>
         <SectionHeading title={`Video catalog (${rows.length})`}>
           <div className="flex flex-wrap gap-3">
-            <Link
-              href="/admin/videos/print"
-              target="_blank"
-              rel="noopener"
-              className={buttonClass("outline", "sm", "border-accent text-accent-dark")}
-            >
-              <DownloadIcon /> Download PDF
-            </Link>
+            <ExportLinks report="videos" />
             <Link href="/admin/videos/upload" className={buttonClass("primary", "sm")}>
               <PlusIcon /> Upload video
             </Link>

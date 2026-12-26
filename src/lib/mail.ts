@@ -75,3 +75,25 @@ export function magicLinkEmail(to: string, url: string): OutboundEmail {
 <p style="color:#6b635a">This link works once and expires in 20 minutes. If you didn’t ask for it, you can ignore this email.</p>`,
   };
 }
+
+export function staffTokenEmail(
+  to: string,
+  url: string,
+  purpose: "INVITE" | "RESET",
+  hours: number,
+): OutboundEmail {
+  const invite = purpose === "INVITE";
+  return {
+    to,
+    subject: invite ? "You’re invited to the EverGrace staff console" : "Reset your EverGrace staff password",
+    text: [
+      invite
+        ? "You’ve been invited to help run EverGrace. Choose a password to get started:"
+        : "Choose a new password for the EverGrace staff console:",
+      url,
+      "",
+      `The link works once and expires in ${hours} hour${hours === 1 ? "" : "s"}.`,
+      "If you weren’t expecting this, you can ignore this email.",
+    ].join("\n"),
+  };
+}

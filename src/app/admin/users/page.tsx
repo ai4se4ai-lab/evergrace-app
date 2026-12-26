@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
-import { filterQuery, RosterFilters } from "@/components/admin/roster-filters";
+import { ExportLinks } from "@/components/admin/export-links";
+import { RosterFilters } from "@/components/admin/roster-filters";
 import { RosterTable } from "@/components/admin/roster-table";
-import { DownloadIcon } from "@/components/icons";
-import { buttonClass } from "@/components/ui/button";
 import { Card, SectionHeading } from "@/components/ui/card";
 import { getRoster } from "@/lib/queries";
+import { filterQuery } from "@/lib/roster";
 import { stripEmpty } from "@/lib/search-params";
 import { rosterFilterSchema } from "@/lib/validation";
 
@@ -18,21 +17,15 @@ export default async function AdminUsersPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const raw = await searchParams;
-  const filter = rosterFilterSchema.parse(stripEmpty(raw));
+  // A mistyped address shows everyone rather than an error.
+  const filter = rosterFilterSchema.safeParse(stripEmpty(raw)).data ?? {};
   const roster = await getRoster(filter);
   const query = filterQuery(filter);
 
   return (
     <Card>
       <SectionHeading title="All members">
-        <Link
-          href={`/admin/users/print${query ? `?${query}` : ""}`}
-          target="_blank"
-          rel="noopener"
-          className={buttonClass("outline", "sm", "border-accent text-accent-dark")}
-        >
-          <DownloadIcon /> Download PDF
-        </Link>
+        <ExportLinks report="members" query={query} />
       </SectionHeading>
 
       <RosterFilters action="/admin/users" filter={filter} />

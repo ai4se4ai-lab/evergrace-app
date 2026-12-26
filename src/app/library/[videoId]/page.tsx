@@ -41,11 +41,12 @@ export default async function VideoPage({ params }: Params) {
 
       <div className="grid items-start gap-7 lg:grid-cols-[1.55fr_1fr]">
         <div>
-          {video.locked ? (
+          {video.lock ? (
             <LockedStage
               title={video.title}
               slug={video.slug}
               access={video.access}
+              lock={video.lock}
               signedIn={signedIn}
             />
           ) : (
@@ -79,7 +80,7 @@ export default async function VideoPage({ params }: Params) {
 
             {signedIn ? (
               <div className="mt-6 border-t border-line pt-5">
-                <SavedVideoControls videoId={video.id} saved={video.saved} />
+                <SavedVideoControls key={video.id} videoId={video.id} saved={video.saved} />
               </div>
             ) : null}
           </section>
@@ -91,6 +92,8 @@ export default async function VideoPage({ params }: Params) {
             lessonsDone={video.lessonsDone}
             lessonsTotal={video.lessonsTotal}
             signedIn={signedIn}
+            locked={video.lock !== null}
+            slug={video.slug}
           />
         ) : null}
       </div>

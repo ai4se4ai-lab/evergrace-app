@@ -110,5 +110,7 @@ Manual checklist:
 6. **Screen reader** — with NVDA or VoiceOver, confirm the check-in radio group,
    the roster table headers, and the unread notification count all announce.
 
-To add axe-core assertions, install `@axe-core/playwright` and call it per route
-in the e2e suite — the fixtures are already there.
+[`e2e/accessibility.spec.ts`](../e2e/accessibility.spec.ts) runs axe on public,
+member and staff pages, at desktop and phone widths, in the light and dark themes,
+and checks that no page scrolls sideways. axe finds only some problems, so the
+checklist above still needs a person.

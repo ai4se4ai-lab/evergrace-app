@@ -4,8 +4,11 @@ import { revalidatePath } from "next/cache";
 
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { fanOutNewVideo } from "@/lib/notifications";
+import { audit } from "@/lib/audit";
+import { wholeMinutes } from "@/lib/domain";
+import { removeMedia } from "@/lib/media/storage";
 import { parseTranscript } from "@/lib/transcript";
+import { changeVideo } from "@/lib/video-lifecycle";
 import {
   chapterSchema,
   lessonSchema,
@@ -24,48 +27,41 @@ import type { AdminResult } from "./admin";
 // The video itself
 // ---------------------------------------------------------------------------
 
-/**
- * Full edit. As in `setVideoStatus`, moving into PUBLISHED from any other status
- * triggers the §6.8 fan-out — that rule lives in one place regardless of which
- * screen changed the status.
- */
+/** Full edit. Who is told about it is decided in `changeVideo`. */
 export async function updateVideo(input: unknown): Promise<AdminResult> {
-  await requireAdmin();
+  const staff = await requireAdmin();
   const parsed = videoUpdateSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const data = parsed.data;
 
-  const before = await prisma.video.findUnique({ where: { id: data.id } });
-  if (!before) return { ok: false, message: "Unknown video." };
-
-  await prisma.video.update({
-    where: { id: data.id },
-    data: {
+  const result = await changeVideo(
+    data.id,
+    (before) => ({
       title: data.title,
       summary: data.summary ?? "",
       categoryId: data.categoryId,
       masterId: data.masterId || null,
       levelId: data.levelId || null,
       access: data.access,
-      status: data.status,
+      // Absent while the file is processing or has failed.
+      ...(data.status ? { status: data.status } : {}),
       intensity: data.intensity,
       stance: data.stance,
-      duration: data.durationMinutes * 60,
+      // The form shows whole minutes: keep the measured seconds unless it was changed.
+      ...(data.durationMinutes === wholeMinutes(before.duration) ? {} : { duration: data.durationMinutes * 60 }),
       sourceUrl: data.sourceUrl || null,
-      publishedAt:
-        data.status === "PUBLISHED" ? (before.publishedAt ?? new Date()) : before.publishedAt,
-    },
-  });
+      thumbnailUrl: data.thumbnailUrl || null,
+      earlyAccessUntil: data.earlyAccessUntil ? new Date(`${data.earlyAccessUntil}T23:59:59Z`) : null,
+    }),
+    data.changeNote,
+  );
+  if (!result) return { ok: false, message: "Unknown video." };
+  await audit(staff, "Edited a video", result.video.title);
 
-  let notified = 0;
-  if (data.status === "PUBLISHED" && before.status !== "PUBLISHED") {
-    notified = await fanOutNewVideo(data.id);
-  }
-
-  revalidateVideo(data.id, before.slug);
+  revalidateVideo(data.id, result.video.slug);
   return {
     ok: true,
-    message: notified > 0 ? `Saved — ${notified} member(s) notified.` : "Saved.",
+    message: result.notified > 0 ? `Saved — ${result.notified} member(s) notified.` : "Saved.",
   };
 }
 
@@ -76,7 +72,7 @@ export async function updateVideo(input: unknown): Promise<AdminResult> {
  * how much is going.
  */
 export async function deleteVideo(videoId: string): Promise<AdminResult> {
-  await requireAdmin();
+  const staff = await requireAdmin();
 
   const video = await prisma.video.findUnique({
     where: { id: videoId },
@@ -85,6 +81,8 @@ export async function deleteVideo(videoId: string): Promise<AdminResult> {
   if (!video) return { ok: false, message: "Unknown video." };
 
   await prisma.video.delete({ where: { id: videoId } });
+  await removeMedia("videos", video.mediaKey);
+  await audit(staff, "Deleted a video", video.title);
   revalidateVideo(videoId, video.slug);
 
   return {
@@ -188,6 +186,32 @@ export async function saveLesson(input: unknown): Promise<AdminResult> {
 
   revalidatePath(`/admin/videos/${chapter.videoId}`);
   return { ok: true, message: id ? `Updated “${title}”.` : `Added “${title}”.` };
+}
+
+export async function moveLesson(lessonId: string, direction: -1 | 1): Promise<AdminResult> {
+  await requireAdmin();
+
+  const lesson = await prisma.lesson.findUnique({
+    where: { id: lessonId },
+    include: { chapter: true },
+  });
+  if (!lesson) return { ok: false, message: "Unknown lesson." };
+
+  const siblings = await prisma.lesson.findMany({
+    where: { chapterId: lesson.chapterId },
+    orderBy: { order: "asc" },
+  });
+  const index = siblings.findIndex((row) => row.id === lessonId);
+  const target = index + direction;
+  if (target < 0 || target >= siblings.length) return { ok: true };
+
+  await prisma.$transaction([
+    prisma.lesson.update({ where: { id: siblings[index].id }, data: { order: target } }),
+    prisma.lesson.update({ where: { id: siblings[target].id }, data: { order: index } }),
+  ]);
+
+  revalidatePath(`/admin/videos/${lesson.chapter.videoId}`);
+  return { ok: true };
 }
 
 export async function deleteLesson(lessonId: string): Promise<AdminResult> {

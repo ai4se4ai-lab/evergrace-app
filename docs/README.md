@@ -1,6 +1,6 @@
 # EverGrace documentation
 
-The MVP implementation of the platform described in [PROJECT_SPEC.md](./PROJECT_SPEC.md),
+The implementation of the platform described in [PROJECT_SPEC.md](./PROJECT_SPEC.md),
 built with Next.js (App Router), TypeScript, Tailwind, and Prisma. The UI is a
 direct port of the single-file prototype at [`../index.html`](../index.html) —
 its copy, layout, design tokens, and business rules are preserved.
@@ -17,9 +17,10 @@ its copy, layout, design tokens, and business rules are preserved.
 | [API.md](./API.md) | Routes, Server Actions, webhooks, payloads |
 | [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md) | Tokens, typography, components, theming |
 | [ACCESSIBILITY.md](./ACCESSIBILITY.md) | What is implemented against spec §7, and how to test it |
-| [INTEGRATIONS.md](./INTEGRATIONS.md) | Email, Stripe, Mux, Sentry — adapters and local fallbacks |
-| [TESTING.md](./TESTING.md) | Unit and e2e suites, plus the manual verification script |
-| [DEPLOYMENT.md](./DEPLOYMENT.md) | SQLite → Postgres, Vercel, cron, environment |
+| [INTEGRATIONS.md](./INTEGRATIONS.md) | Email, Stripe, Mux, Sentry, and what happens without them |
+| [TESTING.md](./TESTING.md) | Every test stage, how to run it, and CI |
+| [DEPLOYMENT.md](./DEPLOYMENT.md) | Docker on a server, updating, backups, environment |
+| [specs/IMPLEMENTATION_PLAN.md](./specs/IMPLEMENTATION_PLAN.md) | Requirements, design, and the tests for each |
 | [SPEC_COMPLIANCE.md](./SPEC_COMPLIANCE.md) | Section-by-section status and every deviation |
 
 ## The short version
@@ -32,7 +33,7 @@ its copy, layout, design tokens, and business rules are preserved.
   playback URL is stripped server-side.
 - **Staff** manage the catalog (including each video's syllabus and transcript),
   build the skill-level ladder, edit the journal, team, focus areas and
-  instructors, read member detail, and export filtered reports as PDFs.
+  instructors, support members, send announcements, and export filtered reports.
   Publishing a video notifies every member who follows its category, master, or
   level.
 - **Accessibility is a feature, not a pass.** Text scaling, high contrast,
@@ -44,11 +45,12 @@ its copy, layout, design tokens, and business rules are preserved.
 src/lib/domain.ts          Every business rule, framework-free and unit-tested
 src/lib/queries.ts         Read models for Server Components
 src/lib/auth.ts            Sessions, magic links, admin credentials
-src/lib/{billing,media,mail}.ts   Third-party adapters with local fallbacks
+src/lib/events/            Event outbox and its subscribers
+src/lib/{billing,media}/   Stripe and Mux, with local providers
 src/actions/               Server Actions (all mutations)
-src/app/api/               Webhooks, cron, and the polled/beacon endpoints
+src/app/api/               Webhooks, cron, media, exports, live updates
 src/app/                   Routes — see the route map in ARCHITECTURE.md
 src/components/            UI, ported from the prototype
 prisma/schema.prisma       Data model
-prisma/seed.ts             The prototype's sample data
+prisma/seed.ts             Demo content
 ```

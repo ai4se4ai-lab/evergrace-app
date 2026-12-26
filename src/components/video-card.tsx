@@ -1,13 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { toggleSavedVideo } from "@/actions/member";
+import { setSavedVideo } from "@/actions/member";
 import { LockIcon, PlayIcon } from "@/components/icons";
 import { usePlanModal } from "@/components/plan-modal";
 import { AccessBadge } from "@/components/ui/badge";
+import { Poster } from "@/components/ui/poster";
 import { INTENSITY_LABEL, SAVED_KINDS, STANCE_LABEL, type SavedKind } from "@/lib/domain";
+import { lockLabel } from "@/lib/lock-copy";
 import type { VideoCard as VideoCardData } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
@@ -35,8 +38,10 @@ const QUICK_SAVE_META: Record<SavedKind, { icon: string; activeIcon: string; lab
 /**
  * A single video card. The intensity / stance / focus / duration / access
  * metadata is rendered for locked and unlocked videos alike — the "no
- * surprises" rule in spec §6.7. Pressing a locked card opens the upgrade modal
- * instead of navigating.
+ * surprises" rule in spec §6.7. The title is the control, stretched over the
+ * whole card, so the save buttons are not nested inside another button. A card
+ * the plan does not cover opens the upgrade window; one held back for safety or
+ * early access goes to its page, which explains why.
  */
 export function VideoCard({
   video,
@@ -46,48 +51,24 @@ export function VideoCard({
   variant = "catalog",
   saved,
 }: Props) {
-  const router = useRouter();
   const planModal = usePlanModal();
-
-  function activate() {
-    if (video.locked) {
-      planModal.open({
-        title: video.title,
-        access: video.access,
-        returnTo: `/library/${video.slug}`,
-      });
-      return;
-    }
-    router.push(`/library/${video.slug}`);
-  }
-
-  function onKeyDown(event: React.KeyboardEvent) {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      activate();
-    }
-  }
+  const { lock } = video;
+  const href = `/library/${video.slug}`;
+  const stretched =
+    "text-left font-bold text-fg no-underline after:absolute after:inset-0 after:content-['']";
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={activate}
-      onKeyDown={onKeyDown}
-      className="flex flex-col overflow-hidden rounded-[18px] border-2 border-line bg-surface text-left transition-transform hover:-translate-y-[3px] hover:border-accent"
-    >
-      <div
-        className={cn(
-          "placeholder-art relative flex items-center justify-center",
-          variant === "catalog" ? "h-40" : "h-[150px]",
-        )}
+    <article className="relative flex flex-col overflow-hidden rounded-[18px] border-2 border-line bg-surface text-left transition-transform focus-within:border-accent hover:-translate-y-[3px] hover:border-accent">
+      <Poster
+        src={video.thumbnailUrl}
+        className={cn("flex items-center justify-center", variant === "catalog" ? "h-40" : "h-[150px]")}
       >
-        <span className="absolute right-3 top-3 rounded-full bg-[rgba(44,40,36,.78)] px-3 py-[5px] text-[0.9em] font-semibold text-white">
+        <span className="absolute right-3 top-3 rounded-full bg-[rgba(44,40,36,.85)] px-3 py-[5px] text-[0.9em] font-semibold text-white">
           {video.durationLabel}
         </span>
 
         {savedTag ? (
-          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-[rgba(251,248,242,.94)] px-3 py-[5px] text-[0.85em] font-bold text-accent-dark">
+          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-[5px] text-[0.85em] font-bold text-accent-dark">
             <span aria-hidden>{savedTag.icon}</span> {savedTag.label}
           </span>
         ) : (
@@ -96,19 +77,39 @@ export function VideoCard({
 
         <span
           className={cn(
-            "flex items-center justify-center rounded-full",
+            "relative flex items-center justify-center rounded-full",
             variant === "catalog" ? "h-14 w-14" : "h-[52px] w-[52px]",
-            video.locked
-              ? "bg-[rgba(44,40,36,.72)] text-white"
-              : "bg-[rgba(251,248,242,.92)] text-accent",
+            lock ? "bg-[rgba(44,40,36,.72)] text-white" : "bg-[rgba(251,248,242,.92)] text-[#1f5a92]",
           )}
         >
-          {video.locked ? <LockIcon size={24} /> : <PlayIcon size={24} />}
+          {lock ? <LockIcon size={24} /> : <PlayIcon size={24} />}
         </span>
-      </div>
+      </Poster>
 
       <div className="flex flex-1 flex-col gap-3.5 px-5 pb-6 pt-5">
-        <h3 className="m-0 text-[1.25em] leading-tight">{video.title}</h3>
+        <h3 className="m-0 text-[1.25em] leading-tight">
+          {lock?.reason === "PLAN" ? (
+            <button
+              type="button"
+              className={stretched}
+              onClick={() =>
+                planModal.open({ title: video.title, access: video.access, lock, returnTo: href })
+              }
+            >
+              {video.title}
+            </button>
+          ) : (
+            <Link href={href} className={stretched}>
+              {video.title}
+            </Link>
+          )}
+        </h3>
+
+        {video.earlyAccessUntil ? (
+          <span className="self-start rounded-full bg-warn-soft px-3 py-1 text-[0.85em] font-bold text-warn">
+            Early access
+          </span>
+        ) : null}
 
         {reason ? (
           <span className="inline-flex items-center gap-1.5 font-semibold text-[0.92em] text-accent-dark">
@@ -144,19 +145,21 @@ export function VideoCard({
           </div>
         ) : null}
 
-        {video.locked ? (
-          <span className="font-bold text-[0.95em] text-warn">🔒 Upgrade to watch</span>
+        {lock ? (
+          <span className="font-bold text-[0.95em] text-warn">
+            <span aria-hidden>🔒</span> {lockLabel(lock)}
+          </span>
         ) : null}
 
         {saved ? (
-          <div className="mt-1 flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+          <div className="relative z-10 mt-1 flex flex-wrap items-center gap-2">
             {QUICK_SAVE_KINDS.map((kind) => (
               <QuickSaveButton key={kind} videoId={video.id} kind={kind} initialActive={Boolean(saved[kind])} />
             ))}
           </div>
         ) : null}
       </div>
-    </div>
+    </article>
   );
 }
 
@@ -178,7 +181,7 @@ function QuickSaveButton({
     const next = !active;
     setActive(next);
     startTransition(async () => {
-      const result = await toggleSavedVideo({ videoId, kind });
+      const result = await setSavedVideo({ videoId, kind, saved: next });
       if (!result.ok) {
         setActive(!next);
         return;
@@ -192,7 +195,7 @@ function QuickSaveButton({
       type="button"
       onClick={toggle}
       aria-pressed={active}
-      aria-label={`${active ? "Remove from" : "Add to"} ${meta.label}`}
+      aria-label={meta.label}
       className={cn(
         "inline-flex min-h-touch items-center gap-1.5 rounded-full border-2 px-3.5 py-2 text-[0.92em] font-bold",
         active ? "border-accent bg-accent text-white" : "border-line text-fg hover:bg-accent-soft",

@@ -7,7 +7,7 @@ import { requestMagicLink, type FormState } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 
-export function MagicLinkForm() {
+export function MagicLinkForm({ next }: { next?: string }) {
   const [state, formAction, pending] = useActionState<FormState | null, FormData>(
     requestMagicLink,
     null,
@@ -16,7 +16,7 @@ export function MagicLinkForm() {
   if (state?.ok) {
     return (
       <div className="text-left">
-        <p className="m-0 mb-4 rounded-control border-2 border-line bg-bg px-4 py-3.5 text-[1.05em]">
+        <p role="status" className="m-0 mb-4 rounded-control border-2 border-line bg-bg px-4 py-3.5 text-[1.05em]">
           {state.message}
         </p>
         {state.devUrl ? (
@@ -33,6 +33,7 @@ export function MagicLinkForm() {
 
   return (
     <form action={formAction} className="text-left">
+      {next ? <input type="hidden" name="next" value={next} /> : null}
       <Field label="Your email address" htmlFor="email" error={state?.fieldErrors?.email}>
         <Input
           id="email"
@@ -44,6 +45,11 @@ export function MagicLinkForm() {
           className="text-[1.15em]"
         />
       </Field>
+      {state?.message ? (
+        <p className="mt-3 font-semibold text-warn" role="alert">
+          {state.message}
+        </p>
+      ) : null}
       <Button type="submit" size="hero" className="mt-4 w-full" disabled={pending}>
         {pending ? "Sending…" : "Send my magic link →"}
       </Button>

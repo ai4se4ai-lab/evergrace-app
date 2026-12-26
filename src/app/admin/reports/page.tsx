@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
-import { filterQuery, RosterFilters } from "@/components/admin/roster-filters";
+import { ExportLinks } from "@/components/admin/export-links";
+import { RosterFilters } from "@/components/admin/roster-filters";
 import { RosterTable } from "@/components/admin/roster-table";
 import { SignupsBarChart } from "@/components/charts/signups-bar-chart";
-import { DownloadIcon } from "@/components/icons";
-import { buttonClass } from "@/components/ui/button";
 import { Card, SectionHeading } from "@/components/ui/card";
 import { getReportSummary, getRoster } from "@/lib/queries";
+import { filterQuery } from "@/lib/roster";
 import { stripEmpty } from "@/lib/search-params";
 import { rosterFilterSchema } from "@/lib/validation";
 
@@ -19,7 +18,8 @@ export default async function AdminReportsPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const raw = await searchParams;
-  const filter = rosterFilterSchema.parse(stripEmpty(raw));
+  // A mistyped address shows everyone rather than an error.
+  const filter = rosterFilterSchema.safeParse(stripEmpty(raw)).data ?? {};
 
   const [summary, roster] = await Promise.all([getReportSummary(), getRoster(filter)]);
   const query = filterQuery(filter);
@@ -41,14 +41,7 @@ export default async function AdminReportsPage({
 
       <Card>
         <SectionHeading title="Member progress report">
-          <Link
-            href={`/admin/reports/print${query ? `?${query}` : ""}`}
-            target="_blank"
-            rel="noopener"
-            className={buttonClass("outline", "sm", "text-accent-dark border-accent")}
-          >
-            <DownloadIcon /> Download PDF
-          </Link>
+          <ExportLinks report="progress" query={query} />
         </SectionHeading>
 
         <RosterFilters action="/admin/reports" filter={filter} />

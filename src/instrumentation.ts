@@ -1,3 +1,5 @@
+import type { Instrumentation } from "next";
+
 /**
  * Runs once when a real server instance boots (`next start` / the standalone
  * `server.js`) — unlike a module-level call in src/lib/env.ts, this is NOT
@@ -15,5 +17,19 @@ export async function register() {
       authSecret: env.authSecret,
       cronSecret: env.cronSecret,
     });
+    if (env.workerEnabled) {
+      const { startWorker } = await import("@/lib/worker");
+      startWorker();
+    }
   }
 }
+
+/** Every error thrown while handling a request, in one place. */
+export const onRequestError: Instrumentation.onRequestError = async (error, request) => {
+  // Written this way round so the import is left out of the edge bundle.
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    const { reportError } = await import("@/lib/error-reporting");
+    // The path only: a sign-in link carries its token in the query string.
+    await reportError(error, `${request.method} ${request.path.split("?")[0]}`);
+  }
+};

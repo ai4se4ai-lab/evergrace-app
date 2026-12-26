@@ -27,7 +27,9 @@ needs a URL (webhooks, cron, `sendBeacon`, polling).
 | Domain | `src/lib/domain.ts` | Pure functions and enums. No Prisma, React, or Next imports, so it is directly unit-testable. |
 | Read models | `src/lib/queries.ts` | Every query a page needs, returning view-ready shapes. `server-only`. |
 | Mutations | `src/actions/*.ts` | Validate → authorize → write → revalidate. |
-| Adapters | `src/lib/{mail,billing,media}.ts` | One interface per third party, each with a local fallback. |
+| Policies | `src/lib/{access,catalog}.ts`, `src/lib/notifications/audience.ts` | Strategies: who may watch, how the catalog sorts, who is told. |
+| Events | `src/lib/events/*` | Outbox publisher, dispatcher and subscribers. |
+| Adapters | `src/lib/billing/`, `src/lib/media/`, `src/lib/mail.ts` | One interface per third party, chosen by a factory, each with a local provider. |
 | Presentation | `src/components/**` | Ported from the prototype. Client Components only where interactive. |
 
 The point of the domain layer is that the rules the spec cares about —
@@ -44,7 +46,9 @@ Public:
 | `/onboarding` | Health check-in wizard → account creation |
 | `/login` | Member magic-link sign-in |
 | `/admin/login` | Staff credentials sign-in |
-| `/library` | Catalog. Filters are query params (`?focus=&intensity=&stance=&master=`). |
+| `/library` | Catalog. Search, filters, sort and page are query params. |
+| `/unsubscribe` | Stops notification emails, from a signed link |
+| `/admin/forgot-password`, `/admin/set-password` | Staff reset and invitation |
 | `/library/[videoId]` | Player, transcript, syllabus. Accepts a slug or an id. |
 | `/about`, `/blog`, `/blog/[slug]` | Marketing. Blog posts are statically generated. |
 
@@ -54,11 +58,12 @@ Authenticated:
 |---|---|
 | `/dashboard` | Signed-in member |
 | `/account`, `/account/confirm` | Signed-in member |
-| `/admin/reports` (+ `/print`) | `role = ADMIN` |
-| `/admin/users`, `/admin/users/[userId]` (+ `/print`) | `role = ADMIN` |
-| `/admin/videos`, `/admin/videos/[videoId]` (+ `/print`, `/upload`, `/levels`) | `role = ADMIN` |
+| `/notifications` | Signed-in member |
+| `/admin/reports` | `role = ADMIN` |
+| `/admin/users`, `/admin/users/[userId]` | `role = ADMIN` |
+| `/admin/videos`, `/admin/videos/[videoId]` (+ `/upload`, `/levels`) | `role = ADMIN` |
 | `/admin/content/{blog,team,categories,masters}` | `role = ADMIN` |
-| `/admin/settings` | `role = ADMIN` |
+| `/admin/announcements`, `/admin/staff`, `/admin/activity`, `/admin/settings` | `role = ADMIN` |
 
 **`/admin/login` deliberately lives outside `app/admin/`**, in the
 `(staff-auth)` route group. `app/admin/layout.tsx` redirects anyone without an
@@ -72,13 +77,18 @@ API:
 | Route | Purpose |
 |---|---|
 | `GET /api/auth/callback` | Consumes a magic-link token, creates the session |
-| `GET|PATCH /api/notifications` | Bell polling and "mark all read" |
+| `GET|PATCH /api/notifications` | List; mark one or all read |
+| `GET /api/notifications/stream` | Live updates (server-sent events) |
+| `GET /api/videos/[id]/stream`, `/api/images/[name]` | Local media; access is checked on each video request |
+| `PUT /api/admin/uploads/{video,image}` | Staff uploads |
+| `GET /api/admin/export/[report]` | PDF and CSV |
+| `GET /api/account/export` | A member's own data |
+| `GET /api/health` | Readiness |
 | `PATCH|POST /api/progress` | Watch-progress heartbeat (works with `sendBeacon`) |
 | `POST /api/checkin`, `/api/mood`, `/api/follow` | Spec-mandated endpoints wrapping the same actions |
-| `POST /api/stripe/webhook` | The only path that grants or revokes a paid plan |
+| `POST /api/stripe/webhook` | Subscription changes from Stripe |
 | `POST /api/mux/webhook` | `video.asset.ready` → publish + notify |
-| `POST /api/media/webhook` | Local stand-in for the above |
-| `POST /api/cron/recompute-status` | Nightly status report + session/token pruning |
+| `GET|POST /api/cron/recompute-status` | Status report, waiting events, pruning; optional when the worker runs |
 
 See [API.md](./API.md) for payloads.
 
@@ -107,33 +117,42 @@ verified in [TESTING.md](./TESTING.md).
 
 ## Access gating
 
-`canView(video, viewer)` compares plan rank to access rank. It is applied in two
-places for two different reasons:
+`checkAccess` in [`src/lib/access.ts`](../src/lib/access.ts) asks a list of
+policies in order; the first that objects gives the reason shown to the member:
+the plan, a running early-access window, or the Seated-track safety hold.
 
-- **`getVideoDetail`** strips `sourceUrl` and `muxPlaybackId` from the payload
-  when the viewer cannot watch. This is the enforcement.
-- **`VideoCard` / `LockedStage`** render the lock affordance. This is the
-  presentation of a decision already made.
+It is enforced on the server in three places: the page payload carries no
+playable address for a locked video, the stream route checks on every request,
+and progress and lesson ticks are refused. The lock on a card is presentation.
 
-Metadata — intensity, stance, focus, duration, access tier — is *never* hidden
-behind the gate. That is the spec's "no surprises" principle (§6.7): a member
-must be able to tell what a session involves before committing to it.
+A session's intensity, stance, focus and length are never hidden (§6.7).
 
-## Publish → notification fan-out
+## Events: publisher and subscribers
 
-`fanOutNewVideo(videoId)` in `src/lib/notifications.ts` runs whenever a video
-enters `PUBLISHED`, from either the admin action or an asset-ready webhook. It:
+```
+ staff action / webhook
+        │  one transaction
+        ├── the change (video → PUBLISHED)
+        └── OutboxEvent row            publish(tx, event)
+                 │
+   dispatched right after commit, and by the worker for anything left over
+     ┌───────────┼───────────────┐
+  in-app       email       media processor        subscribers
+     │
+  NOTIFY → every app process → SSE → the member's bell
+```
 
-1. Loads every `Follow` matching the video's category, master, or level.
-2. Collapses them to one notification per member, preferring the most specific
-   reason (master > level > category), using the prototype's exact copy:
-   `"New from Master Ken Ryu"`, `"New in Level 0 — Foundations"`, `"New in Balance"`.
-3. Skips members who already have a notification for that video, so a
-   draft → published → draft → published cycle does not duplicate.
+- The event is saved with the change, so a crash delays a notification but does not lose it.
+- Each subscriber's delivery is recorded; a retry repeats only what failed, with growing waits. After six attempts it stops and appears on `/admin/activity` for a manual retry.
+- `Notification` is unique on `(userId, dedupeKey)`, so a repeat cannot notify twice.
+- A member following several things that match hears once, with the most specific reason (master, then level, then category).
+- PostgreSQL is both queue and message bus: rows are claimed with `SKIP LOCKED`, so replicas are safe. To move to a broker, replace `publish()`.
 
-The spec puts this in Inngest. Here it runs inline, which is correct and fast
-enough at MVP roster size. `fanOutNewVideo` is the single seam to move behind a
-queue: enqueue the id instead of awaiting the call, and the rest is unchanged.
+To add a reaction to an event, add a subscriber in
+[`src/lib/events/subscribers.ts`](../src/lib/events/subscribers.ts).
+
+The worker ([`src/lib/worker.ts`](../src/lib/worker.ts)) starts with the server and
+also applies renewals and due plan changes, and prunes expired rows.
 
 ## Derived, never stored
 
@@ -143,8 +162,8 @@ Two values are computed on read rather than persisted, as the spec requires:
   average progress. `POST /api/cron/recompute-status` therefore writes nothing
   to `User`; it reports the current distribution and prunes expired sessions and
   tokens.
-- **Practice aggregates** — streak, minutes this month, weekly buckets, and the
-  focus donut are all computed from `Progress` rows at request time.
+- **Practice totals** — streak, minutes, weekly buckets, and the focus donut, from
+  `PracticeDay` rows: time actually played per day, in the member's time zone.
 
 ## Caching, revalidation, and refresh
 
@@ -169,16 +188,17 @@ effect belongs to the list, which stays mounted. The symptom was lists
 intermittently keeping a deleted row until a manual reload.
 
 Reordering (levels, team, chapters, lessons) writes through
-`prisma.$transaction` rather than `Promise.all`. Concurrent writes contend on
-SQLite, and a half-applied reorder would leave `order` inconsistent.
+`prisma.$transaction` rather than `Promise.all`. A half-applied
+reorder would leave `order` inconsistent.
 
-## Suspense boundaries and 404 status
+## Suspense boundaries
 
-`notFound()` can only set a 404 if the response status hasn't been committed. A
-Suspense boundary above the page — which is what a `loading.tsx` creates —
-commits a 200 first. A root-level `src/app/loading.tsx` therefore made **every**
-missing page return 200, letting crawlers index "not found" pages.
+There is no `loading.tsx` in this app, on purpose. Two problems came from it:
 
-Loading skeletons are scoped to `/dashboard` and `/admin` instead: both are
-behind auth and never crawled, while `/library/[videoId]` and `/blog/[slug]`
-keep returning real 404s. There is an e2e regression test for this.
+1. `notFound()` can only answer 404 before the response starts. A boundary above
+   the page starts it, so every missing page answered 200.
+2. With `loading.tsx` above the dashboard or the console, about one save in eight
+   left the page on "Saving…" for good on Next 15.5 (also on 15.5.31), although
+   the server had answered. Without it: none in over 1,200 saves.
+
+Both have browser tests. Try the second one again before adding the file back.

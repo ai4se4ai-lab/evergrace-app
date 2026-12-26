@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 
 import { createVideo, requestUploadTarget } from "@/actions/admin";
+import { ImageField } from "@/components/admin/image-field";
+import { sendFile } from "@/components/admin/upload";
 import { UploadIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
@@ -19,32 +21,25 @@ import {
 type Option = { id: string; name: string };
 
 /**
- * Upload flow (spec §6.10).
- *
- * With Mux configured: request a direct-upload URL, PUT the file to Mux from the
- * browser, then create the Video row with status PROCESSING. The asset-ready
- * webhook publishes it.
- *
- * Without Mux: the same form takes a direct source URL instead of a file. The
- * row is still created as PROCESSING and /api/media/webhook publishes it, so the
- * publish → notification path is identical.
+ * Upload flow (spec §6.10). The file goes to Mux when that is configured and to
+ * this app otherwise; the server says which. The video row is created once the
+ * file has arrived, and publishes by itself when processing finishes.
  */
 export function UploadForm({
   categories,
   masters,
   levels,
-  muxConfigured,
 }: {
   categories: Option[];
   masters: Option[];
   levels: Option[];
-  muxConfigured: boolean;
 }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [pending, startTransition] = useTransition();
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [source, setSource] = useState<"file" | "link">("file");
   const [progress, setProgress] = useState<number | null>(null);
 
   function submit(formData: FormData) {
@@ -53,31 +48,28 @@ export function UploadForm({
 
     startTransition(async () => {
       let uploadId: string | undefined;
+      let mediaKey: string | undefined;
 
-      // 1. Get an upload target and, in Mux mode, push the file to it.
-      if (muxConfigured) {
+      if (source === "file") {
         const file = fileRef.current?.files?.[0];
         if (!file) {
           setError("Choose a video file to upload.");
           return;
         }
-
-        const target = await requestUploadTarget();
-        uploadId = target.uploadId;
-
-        if (target.uploadUrl) {
-          setStatus("Uploading to Mux…");
+        try {
+          const target = await requestUploadTarget();
           setProgress(0);
-          const response = await fetch(target.uploadUrl, { method: "PUT", body: file });
+          const answer = await sendFile<{ mediaKey?: string }>(target.uploadUrl, file, setProgress);
+          uploadId = target.uploadId;
+          mediaKey = answer.mediaKey;
+        } catch (cause) {
+          setError((cause as Error).message);
+          return;
+        } finally {
           setProgress(null);
-          if (!response.ok) {
-            setError("The upload to Mux failed. Please try again.");
-            return;
-          }
         }
       }
 
-      // 2. Create the Video row.
       const result = await createVideo({
         title: formData.get("title"),
         categoryId: formData.get("categoryId"),
@@ -88,7 +80,10 @@ export function UploadForm({
         stance: formData.get("stance"),
         durationMinutes: formData.get("durationMinutes"),
         summary: formData.get("summary") || undefined,
-        sourceUrl: formData.get("sourceUrl") || "",
+        sourceUrl: source === "link" ? formData.get("sourceUrl") : "",
+        thumbnailUrl: formData.get("thumbnailUrl") || "",
+        earlyAccessUntil: formData.get("earlyAccessUntil") || "",
+        mediaKey,
         publishImmediately: formData.get("publishImmediately") === "on",
         uploadId,
       });
@@ -104,8 +99,35 @@ export function UploadForm({
   }
 
   return (
-    <form action={submit}>
-      {muxConfigured ? (
+    <form
+      // Not `action`: React would clear every field when the action fails.
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit(new FormData(event.currentTarget));
+      }}
+    >
+      <fieldset className="mb-4 flex flex-wrap gap-5 border-0 p-0">
+        <legend className="mb-2 font-semibold">Where is the video?</legend>
+        {(
+          [
+            ["file", "Upload a file"],
+            ["link", "It’s already online"],
+          ] as const
+        ).map(([value, label]) => (
+          <label key={value} className="flex min-h-touch cursor-pointer items-center gap-2.5">
+            <input
+              type="radio"
+              name="source"
+              checked={source === value}
+              onChange={() => setSource(value)}
+              className="h-5 w-5 accent-[var(--accent)]"
+            />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+
+      {source === "file" ? (
         <div className="mb-5 rounded-[14px] border-2 border-dashed border-line bg-bg p-7 text-center">
           <UploadIcon size={34} className="mx-auto mb-2 text-accent" />
           <label htmlFor="file" className="block cursor-pointer font-semibold">
@@ -114,34 +136,40 @@ export function UploadForm({
           <input
             ref={fileRef}
             id="file"
-            name="file"
             type="file"
-            accept="video/mp4,video/quicktime"
-            className="mx-auto mt-3 block"
+            accept="video/mp4,video/quicktime,video/webm"
+            className="mx-auto mt-3 block max-w-full"
           />
-          <div className="mt-1 text-[0.95em] text-muted">
-            MP4 or MOV · up to 2 GB · sent to Mux for processing
-          </div>
+          <div className="mt-1 text-[0.95em] text-muted">MP4, MOV or WebM · up to 2 GB</div>
           {progress !== null ? (
-            <p className="mt-3 font-semibold text-accent-dark">Uploading…</p>
+            <div className="mt-4">
+              <progress
+                value={progress}
+                max={100}
+                aria-label="Upload progress"
+                className="h-3 w-full accent-[var(--accent)]"
+              />
+              <p className="m-0 mt-1 font-semibold text-accent-dark">
+                {progress < 100 ? `Uploading… ${progress}%` : "Finishing…"}
+              </p>
+            </div>
           ) : null}
         </div>
       ) : (
-        <div className="mb-5 rounded-[14px] border-2 border-dashed border-line bg-bg p-6">
-          <p className="m-0 mb-3 font-semibold">Local mode — no Mux credentials configured</p>
-          <p className="m-0 mb-4 text-[0.95em] text-muted">
-            File upload needs Mux. For now, paste a direct video URL (or leave it empty and the
-            player falls back to the placeholder). See <code>docs/INTEGRATIONS.md</code>.
-          </p>
-          <Field label="Source URL (optional)" htmlFor="sourceUrl">
-            <Input
-              id="sourceUrl"
-              name="sourceUrl"
-              type="url"
-              placeholder="https://example.com/session.mp4"
-            />
-          </Field>
-        </div>
+        <Field
+          label="Address of the video file"
+          htmlFor="sourceUrl"
+          className="mb-5"
+          hint="A direct link to an MP4 or WebM file. Anyone with the link can open it, so upload Members and Premium videos instead."
+        >
+          <Input
+            id="sourceUrl"
+            name="sourceUrl"
+            type="url"
+            required
+            placeholder="https://example.com/session.mp4"
+          />
+        </Field>
       )}
 
       <Field label="Title" htmlFor="title">
@@ -199,7 +227,11 @@ export function UploadForm({
           </Select>
         </Field>
 
-        <Field label="Duration (minutes)" htmlFor="durationMinutes">
+        <Field
+          label="Duration (minutes)"
+          htmlFor="durationMinutes"
+          hint="Corrected from the file after an upload."
+        >
           <Input
             id="durationMinutes"
             name="durationMinutes"
@@ -230,6 +262,18 @@ export function UploadForm({
             ))}
           </Select>
         </Field>
+
+        <Field
+          label="Early access until (optional)"
+          htmlFor="earlyAccessUntil"
+          hint="Premium members only, up to and including this day."
+        >
+          <Input id="earlyAccessUntil" name="earlyAccessUntil" type="date" />
+        </Field>
+      </div>
+
+      <div className="mt-4">
+        <ImageField name="thumbnailUrl" label="Picture (optional)" initial={null} />
       </div>
 
       <label className="mt-5 flex items-center gap-3">
@@ -240,7 +284,7 @@ export function UploadForm({
           className="h-5 w-5 accent-[var(--accent)]"
         />
         <span className="font-semibold">
-          Publish as soon as processing finishes (notifies subscribed members)
+          Publish as soon as it’s ready, and tell members who follow its topics
         </span>
       </label>
 

@@ -64,8 +64,6 @@ export function RosterTable({
             rows.map((row) => (
               <tr key={row.id}>
                 <td className={td}>
-                  {/* The print sheet renders its own table, so linking here is
-                      safe — it never appears in an export. */}
                   <Link
                     href={`/admin/users/${row.id}`}
                     className="font-bold text-accent-dark underline underline-offset-2"
@@ -100,7 +98,10 @@ export function RosterTable({
                   {columns === "progress" ? (
                     lastActiveLabel(row.lastActiveAt)
                   ) : (
-                    <MemberStatusBadge status={row.status} />
+                    <>
+                      <MemberStatusBadge status={row.status} />
+                      {row.suspended ? <strong className="ml-2 text-warn">Suspended</strong> : null}
+                    </>
                   )}
                 </td>
               </tr>

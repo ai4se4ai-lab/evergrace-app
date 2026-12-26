@@ -1,0 +1,33 @@
+# Production overlay. Refuses to start until every secret is set:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Put a TLS proxy (Caddy, nginx, a load balancer) in front of the app port.
+
+services:
+  # Real email in production, so no local mailbox.
+  mail:
+    profiles: ["never"]
+
+  db:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD (letters and digits)}
+
+  migrate:
+    environment:
+      SEED_DEMO_MEMBERS: ${SEED_DEMO_MEMBERS:-false}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:?Set SEED_ADMIN_EMAIL}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?Set SEED_ADMIN_PASSWORD}
+
+  app:
+    environment:
+      APP_URL: ${APP_URL:?Set APP_URL to the public https address}
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET}
+      CRON_SECRET: ${CRON_SECRET:?Set CRON_SECRET}
+      SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-587}
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G

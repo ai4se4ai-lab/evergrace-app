@@ -1,12 +1,10 @@
 // EverGrace data model — implements PROJECT_SPEC.md §4.
 //
-// Runs on PostgreSQL (see docker-compose.yml and docs/DEPLOYMENT.md). SQLite
-// has no native enum type, so every field the spec declares as an enum is
-// still stored as a String whose allowed values are defined once in
-// src/lib/domain.ts (Plan, AccessLevel, VideoStatus, Track, MemberStatus,
-// Role, FollowKind, Intensity, Stance) and validated with Zod at every write
-// boundary — promoting these columns to real Postgres enums (see
-// docs/DEPLOYMENT.md) is optional and not required for this migration.
+// Runs on PostgreSQL. The migrations in prisma/migrations are the only source
+// of the schema. Enumerated fields are Strings whose values are defined once in
+// src/lib/domain.ts, validated with Zod at every write boundary, and enforced
+// again by CHECK constraints added in the migrations (Prisma cannot declare
+// those here).
 
 generator client {
   provider = "prisma-client-js"
@@ -33,6 +31,11 @@ model User {
   stripeSubscriptionId String?
   track                String? // Track — result of the health check-in
   preferences          String    @default("{}") // JSON: accessibility prefs (§7)
+  timezone             String    @default("UTC") // IANA name, reported by the browser
+  notifyInApp          Boolean   @default(true)
+  notifyEmail          Boolean   @default(false) // opt-in
+  intensityClearedAt   DateTime? // Seated member confirmed they spoke to a doctor
+  suspendedAt          DateTime?
   createdAt            DateTime  @default(now())
   lastActiveAt         DateTime  @default(now())
 
@@ -44,6 +47,9 @@ model User {
   savedVideos       SavedVideo[]
   lessonCompletions LessonCompletion[]
   sessions          Session[]
+  subscription      Subscription?
+  invoices          Invoice[]
+  practiceDays      PracticeDay[]
 
   @@index([lastActiveAt])
 }
@@ -61,14 +67,130 @@ model Session {
 
 /// Single-use passwordless sign-in token (the "magic link").
 model MagicLinkToken {
+  id         String    @id @default(cuid())
+  tokenHash  String    @unique
+  email      String
+  expires    DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+  /// Same-site path to open after signing in.
+  redirectTo String?
+  /// Check-in answers and profile waiting for the address to be verified.
+  pending    Json?
+
+  @@index([email])
+}
+
+/// Single-use invitation or password reset for staff.
+model StaffToken {
   id        String    @id @default(cuid())
   tokenHash String    @unique
   email     String
+  name      String?
+  purpose   String // INVITE | RESET
   expires   DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())
 
   @@index([email])
+}
+
+model RateLimit {
+  key         String   @id
+  count       Int
+  windowStart DateTime
+}
+
+// ---------------------------------------------------------------------------
+// Billing
+// ---------------------------------------------------------------------------
+
+model Subscription {
+  id               String    @id @default(cuid())
+  userId           String    @unique
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider         String // local | stripe | comp
+  plan             String // Plan
+  status           String // ACTIVE | PAST_DUE | CANCELED
+  currentPeriodEnd DateTime?
+  /// Takes effect at currentPeriodEnd. BASIC means the member cancelled.
+  pendingPlan      String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([currentPeriodEnd])
+}
+
+model Invoice {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  externalId  String   @unique
+  provider    String
+  description String
+  amountCents Int
+  createdAt   DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+/// Webhook ids already handled, so a redelivery is a no-op.
+model ProcessedWebhook {
+  id        String   @id
+  createdAt DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Events: transactional outbox
+// ---------------------------------------------------------------------------
+
+model OutboxEvent {
+  id          String          @id @default(cuid())
+  type        String
+  payload     Json
+  dedupeKey   String?         @unique
+  status      String          @default("PENDING") // PENDING | DONE | DEAD
+  attempts    Int             @default(0)
+  availableAt DateTime        @default(now())
+  lastError   String?
+  createdAt   DateTime        @default(now())
+  processedAt DateTime?
+  deliveries  EventDelivery[]
+
+  @@index([status, availableAt])
+}
+
+/// One row per subscriber that has finished an event.
+model EventDelivery {
+  eventId    String
+  event      OutboxEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  subscriber String
+  result     Int         @default(0)
+  createdAt  DateTime    @default(now())
+
+  @@id([eventId, subscriber])
+}
+
+model Announcement {
+  id            String   @id @default(cuid())
+  title         String
+  body          String
+  audience      String // ALL | PLAN | CATEGORY
+  audienceValue String?
+  audienceLabel String
+  createdById   String?
+  createdAt     DateTime @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorEmail String
+  action     String
+  target     String
+  detail     String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 model HealthCheckIn {
@@ -115,10 +237,10 @@ model Level {
 }
 
 model Video {
-  id         String  @id @default(cuid())
+  id         String   @id @default(cuid())
   title      String
-  slug       String  @unique
-  summary    String  @default("")
+  slug       String   @unique
+  summary    String   @default("")
   categoryId String
   category   Category @relation(fields: [categoryId], references: [id])
   masterId   String?
@@ -137,7 +259,16 @@ model Video {
   muxPlaybackId String?
   sourceUrl     String?
   thumbnailUrl  String?
+  mediaKey      String? // file name in local media storage
+  mediaError    String?
 
+  /// What processing should do when the file is ready.
+  publishOnReady   Boolean   @default(true)
+  /// Until then only Premium may watch.
+  earlyAccessUntil DateTime?
+  levelOrder       Int       @default(0)
+
+  practiceDays    PracticeDay[]
   chapters        Chapter[]
   transcriptLines TranscriptLine[]
   progress        Progress[]
@@ -199,17 +330,34 @@ model TranscriptLine {
 // ---------------------------------------------------------------------------
 
 model Progress {
-  id             String   @id @default(cuid())
-  userId         String
-  videoId        String
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  video          Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
-  secondsWatched Int      @default(0)
-  percent        Int      @default(0)
-  updatedAt      DateTime @updatedAt
+  id              String    @id @default(cuid())
+  userId          String
+  videoId         String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video           Video     @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  /// Time actually played. Seeking does not add to it.
+  secondsWatched  Int       @default(0)
+  /// Where to resume from.
+  positionSeconds Int       @default(0)
+  percent         Int       @default(0)
+  lastHeartbeatAt DateTime?
+  updatedAt       DateTime  @updatedAt
 
   @@unique([userId, videoId])
   @@index([userId, updatedAt])
+}
+
+/// Seconds practised per member, video and local calendar day.
+model PracticeDay {
+  userId  String
+  videoId String
+  day     DateTime @db.Date
+  seconds Int      @default(0)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video   Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@id([userId, videoId, day])
+  @@index([userId, day])
 }
 
 model SavedVideo {
@@ -237,21 +385,33 @@ model Follow {
   level      Level?    @relation(fields: [levelId], references: [id], onDelete: Cascade)
   createdAt  DateTime  @default(now())
 
-  @@unique([userId, kind, categoryId, masterId, levelId])
-  @@index([userId])
+  // One index per axis: a combined one would contain NULLs, which PostgreSQL
+  // treats as distinct, so it would never reject a duplicate.
+  @@unique([userId, categoryId])
+  @@unique([userId, masterId])
+  @@unique([userId, levelId])
+  @@index([categoryId])
+  @@index([masterId])
+  @@index([levelId])
 }
 
 model Notification {
   id        String   @id @default(cuid())
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  videoId   String
-  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  type      String   @default("VIDEO_PUBLISHED")
+  videoId   String?
+  video     Video?   @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  /// Announcements carry their own text; video notices use the video's title.
+  title     String?
   reason    String // e.g. "New from Master Ken Ryu"
   read      Boolean  @default(false)
+  dedupeKey String   @default(cuid())
   createdAt DateTime @default(now())
 
+  @@unique([userId, dedupeKey])
   @@index([userId, read])
+  @@index([userId, createdAt])
 }
 
 model MoodCheckIn {

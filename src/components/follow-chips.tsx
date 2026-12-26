@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { toggleFollow } from "@/actions/member";
+import { setFollow } from "@/actions/member";
 import { usePlanModal } from "@/components/plan-modal";
 import { canFollow, type FollowKind, type Plan } from "@/lib/domain";
 import type { DashboardData } from "@/lib/queries";
@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * The subscriptions card (spec §6.5). Basic members see the chips disabled with
- * an upsell — the server enforces the same rule in `toggleFollow`.
+ * an upsell — the server enforces the same rule in `setFollow`.
  */
 export function FollowChips({
   follows,
@@ -134,7 +134,7 @@ function Chip({
     setOptimistic(next);
 
     startTransition(async () => {
-      const result = await toggleFollow({ kind, targetId });
+      const result = await setFollow({ kind, targetId, following: next });
       if (!result.ok) {
         setOptimistic(!next);
         onError(result.message ?? "That didn’t work. Please try again.");
@@ -148,13 +148,13 @@ function Chip({
     <button
       type="button"
       onClick={toggle}
-      disabled={!allowed}
+      disabled={!allowed && !optimistic}
       aria-pressed={optimistic}
       title={allowed ? undefined : "Available on the Member and Premium plans"}
       className={cn(
         "inline-flex min-h-touch items-center gap-2 rounded-full border-2 px-4 py-2.5 font-bold text-[0.98em]",
         optimistic ? "border-accent bg-accent text-white" : "border-line text-fg",
-        allowed ? "hover:bg-accent-soft hover:text-fg" : "cursor-not-allowed opacity-60",
+        allowed || optimistic ? "hover:bg-accent-soft hover:text-fg" : "cursor-not-allowed opacity-60",
         optimistic && allowed && "hover:bg-accent-dark hover:text-white",
       )}
     >

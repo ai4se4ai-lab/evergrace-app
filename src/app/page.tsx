@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 import { FeatureCarousel } from "@/components/feature-carousel";
@@ -12,12 +13,23 @@ import { prisma } from "@/lib/db";
 // doesn't try to prerender this page against a database that isn't there.
 export const dynamic = "force-dynamic";
 
-export default async function LandingPage() {
+export default async function LandingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ deleted?: string }>;
+}) {
+  const { deleted } = await searchParams;
   const categories = await prisma.category.findMany({ orderBy: { name: "asc" } });
 
   return (
     <main>
       <ReadAloudHeading text="Move with confidence, at your own pace." />
+
+      {deleted ? (
+        <p role="status" className="shell m-0 pt-8 text-[1.15em] font-semibold">
+          Your account and everything in it has been deleted. Thank you for practising with us.
+        </p>
+      ) : null}
 
       {/* Hero */}
       <section className="shell grid items-center gap-14 pb-12 pt-[72px] lg:grid-cols-[1.05fr_0.95fr]">
@@ -50,9 +62,15 @@ export default async function LandingPage() {
           </p>
         </div>
 
-        <div className="placeholder-art flex aspect-[4/3] items-center justify-center overflow-hidden rounded-[20px] border-2 border-line">
-          <span className="hatch-label">[ warm photo — senior practicing ]</span>
-        </div>
+        <Image
+          src="/hero.svg"
+          alt="An older woman with silver hair sits tall on a chair at sunrise, arms open wide, breathing in."
+          width={800}
+          height={600}
+          priority
+          unoptimized
+          className="h-auto w-full rounded-[20px] border-2 border-line"
+        />
       </section>
 
       <FeatureCarousel features={features} />

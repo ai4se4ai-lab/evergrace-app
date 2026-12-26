@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { ReadAloudHeading } from "@/components/preferences-provider";
 import { Eyebrow } from "@/components/ui/badge";
+import { Poster } from "@/components/ui/poster";
 import { site } from "@/content/site";
 import { prisma } from "@/lib/db";
 
@@ -34,11 +35,11 @@ export default async function BlogIndexPage() {
             key={post.id}
             className="flex flex-col overflow-hidden rounded-[18px] border-2 border-line bg-surface transition-transform hover:-translate-y-[3px] hover:border-accent"
           >
-            <div className="placeholder-art relative h-[150px]">
+            <Poster src={post.thumbnailUrl} className="h-[150px]">
               <span className="absolute left-3 top-3 rounded-full bg-accent px-3 py-[5px] text-[0.85em] font-semibold text-white">
                 {post.category}
               </span>
-            </div>
+            </Poster>
             <div className="flex flex-1 flex-col gap-3 px-6 pb-[26px] pt-[22px]">
               <div className="text-[0.95em] text-muted">
                 {formatDate(post.publishedAt)} · {post.readMinutes} min read
@@ -53,7 +54,7 @@ export default async function BlogIndexPage() {
                 href={`/blog/${post.slug}`}
                 className="mt-auto font-bold text-[1.05em] text-accent-dark"
               >
-                Read more →
+                Read more<span className="sr-only"> of {post.title}</span> →
               </Link>
             </div>
           </article>

@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
-import { confirmMockPlanChange } from "@/actions/billing";
-import { Button } from "@/components/ui/button";
+import { confirmLocalPlanChange } from "@/actions/billing";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { getViewer } from "@/lib/auth";
 import { billing } from "@/lib/billing";
-import { PLANS, PLAN_LABEL, PLAN_PRICE, type Plan } from "@/lib/domain";
+import { prisma } from "@/lib/db";
+import { PLAN_LABEL, PLAN_PRICE, PLAN_UNLOCKS, planRank, PLANS, type Plan } from "@/lib/domain";
+import { safePath } from "@/lib/urls";
 
 export const metadata: Metadata = { title: "Confirm your plan" };
 
 /**
- * Stand-in for Stripe Checkout when Stripe is not configured. It exists so the
- * plan-change flow is genuinely exercisable in local mode; the plan is still
+ * Stand-in for Stripe Checkout when Stripe is not configured. The plan is still
  * only written by the billing layer, never by the client.
  */
 export default async function ConfirmPlanPage({
@@ -21,35 +22,50 @@ export default async function ConfirmPlanPage({
 }) {
   const viewer = await getViewer();
   if (!viewer) redirect("/login?next=/account");
-  if (billing.name !== "mock") redirect("/account");
+  if (billing.name !== "local") redirect("/account");
 
-  const { plan: planParam, returnTo } = await searchParams;
-  if (!planParam || !PLANS.includes(planParam as Plan)) notFound();
-  const plan = planParam as Plan;
+  const params = await searchParams;
+  if (!PLANS.includes(params.plan as Plan)) notFound();
+  const plan = params.plan as Plan;
+  if (plan === viewer.plan) redirect("/account");
+  const returnTo = safePath(params.returnTo) ?? undefined;
+
+  const upgrade = planRank(plan) > planRank(viewer.plan);
+  const subscription = await prisma.subscription.findUnique({ where: { userId: viewer.id } });
+  const paidUntil = subscription?.provider === "local" ? subscription.currentPeriodEnd : null;
 
   async function confirm() {
     "use server";
-    await confirmMockPlanChange({ plan });
-    redirect(`${returnTo ?? "/account"}?upgraded=1`);
+    await confirmLocalPlanChange({ plan, returnTo });
   }
 
   return (
     <main className="mx-auto max-w-[560px] px-7 pb-20 pt-16">
       <div className="rounded-[20px] border-2 border-line bg-surface p-10">
-        <p className="m-0 mb-2 font-semibold text-muted">Local billing mode</p>
         <h1 className="m-0 mb-4 text-[2em]">
-          Switch to {PLAN_LABEL[plan]} ({PLAN_PRICE[plan]})?
+          {upgrade ? "Upgrade" : "Move down"} to {PLAN_LABEL[plan]}?
         </h1>
-        <p className="mb-8 text-[1.1em] text-muted">
-          Stripe isn’t configured, so no payment is taken. Confirming applies the plan change
-          server-side exactly as the Stripe webhook would. Set <code>STRIPE_SECRET_KEY</code> to use
-          real Checkout — see <code>docs/INTEGRATIONS.md</code>.
+        <p className="mb-4 text-[1.1em]">
+          <strong>{PLAN_PRICE[plan]}</strong> · {PLAN_UNLOCKS[plan]}
+        </p>
+        <p className="mb-6 text-[1.1em] text-muted">
+          {upgrade
+            ? "Your new videos open straight away. It renews each month until you change or cancel."
+            : paidUntil
+              ? `You keep ${PLAN_LABEL[viewer.plan]} until ${paidUntil.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}, then move to ${PLAN_LABEL[plan]}.`
+              : "This takes effect straight away."}
+        </p>
+        <p className="mb-8 rounded-control border-2 border-[var(--notice-line)] bg-[var(--notice-bg)] px-4 py-3 text-[var(--notice-fg)]">
+          Test billing: this site isn’t connected to a payment provider, so no money is taken.
         </p>
 
         <form action={confirm} className="flex flex-wrap gap-3">
           <Button type="submit" size="lg">
-            Confirm change
+            {upgrade ? "Confirm upgrade" : "Confirm change"}
           </Button>
+          <ButtonLink href={returnTo ?? "/account"} variant="outline" size="lg">
+            Not now
+          </ButtonLink>
         </form>
       </div>
     </main>

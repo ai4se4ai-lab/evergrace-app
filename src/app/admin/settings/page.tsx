@@ -36,7 +36,7 @@ export default async function AdminSettingsPage() {
       name: "Email delivery",
       live: emailConfigured,
       liveLabel: "SMTP",
-      fallback: "Magic links are written to the server log and shown on the sign-in page.",
+      fallback: "Sign-in links are written to the server log, and shown on screen only in development.",
       consequence: "Members cannot receive sign-in links by email until this is set.",
       variables: ["SMTP_HOST", "SMTP_PORT", "SMTP_SECURE", "SMTP_USER", "SMTP_PASS", "SMTP_FROM"],
     },
@@ -52,9 +52,9 @@ export default async function AdminSettingsPage() {
       name: "Video hosting",
       live: muxConfigured,
       liveLabel: "Mux",
-      fallback: "Uploads take a direct source URL; /api/media/webhook stands in for asset-ready.",
-      consequence: "No file uploads or transcoding; videos need a hosted URL.",
-      variables: ["MUX_TOKEN_ID", "MUX_TOKEN_SECRET", "MUX_WEBHOOK_SECRET"],
+      fallback: "Uploads are stored and processed on this server with ffmpeg.",
+      consequence: "Members stream the original file at one quality. Back up the media volume.",
+      variables: ["MUX_TOKEN_ID", "MUX_TOKEN_SECRET", "MUX_WEBHOOK_SECRET", "MUX_SIGNING_KEY_ID", "MUX_SIGNING_PRIVATE_KEY"],
     },
     {
       name: "Error reporting",
@@ -122,7 +122,7 @@ export default async function AdminSettingsPage() {
         <dl className="m-0 grid gap-3">
           <Row term="Mode" value={isProduction ? "Production" : "Development"} />
           <Row term="Base URL" value={env.appUrl} />
-          <Row term="Billing provider" value={billing.name === "stripe" ? "Stripe" : "Mock"} />
+          <Row term="Billing provider" value={billing.name === "stripe" ? "Stripe" : "Test billing"} />
           <Row
             term="Auth secret"
             value={
@@ -131,7 +131,8 @@ export default async function AdminSettingsPage() {
                 : "Set"
             }
           />
-          <Row term="Cron secret" value={env.cronSecret ? "Set" : "⚠ Not set — cron route is disabled"} />
+          <Row term="Background worker" value={env.workerEnabled ? "Running in this app" : "Off — the cron route must be called"} />
+          <Row term="Cron secret" value={env.cronSecret ? "Set" : "Not set — cron route is off"} />
           <Row term="Signed in as" value={viewer.email} />
         </dl>
 
@@ -155,8 +156,7 @@ export default async function AdminSettingsPage() {
         </dl>
 
         <p className="m-0 mt-5 text-[0.92em] text-muted">
-          Expired sessions and links are pruned by{" "}
-          <code>POST /api/cron/recompute-status</code>.
+          Expired sessions and links are removed automatically.
         </p>
       </Card>
 
@@ -175,7 +175,7 @@ export default async function AdminSettingsPage() {
             ["DATA_MODEL.md", "Tables and derived values"],
             ["INTEGRATIONS.md", "Email, Stripe, Mux, Sentry"],
             ["ACCESSIBILITY.md", "What's implemented and how to test it"],
-            ["DEPLOYMENT.md", "Postgres migration, Vercel, cron"],
+            ["DEPLOYMENT.md", "Docker, backups, scaling, CI/CD"],
             ["SPEC_COMPLIANCE.md", "Status against the spec, with deviations"],
           ].map(([file, description]) => (
             <li key={file} className="flex flex-wrap gap-2">

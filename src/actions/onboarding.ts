@@ -2,9 +2,9 @@
 
 import { cookies } from "next/headers";
 
-import { getViewer, issueMagicLink, normalizeEmail } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getViewer, issueMagicLink, normalizeEmail, saveCheckIn } from "@/lib/auth";
 import { computeTrack, type Track } from "@/lib/domain";
+import { clientIp, withinLimit } from "@/lib/rate-limit";
 import { healthCheckInSchema, signUpSchema } from "@/lib/validation";
 
 const PENDING_CHECKIN_COOKIE = "evergrace_pending_checkin";
@@ -31,12 +31,12 @@ export async function submitHealthCheckIn(input: unknown): Promise<CheckInResult
   const viewer = await getViewer();
 
   if (viewer) {
-    await persistCheckIn(viewer.id, parsed.data, track);
+    await saveCheckIn(viewer.id, parsed.data);
     return { ok: true, track };
   }
 
   const store = await cookies();
-  store.set(PENDING_CHECKIN_COOKIE, JSON.stringify({ ...parsed.data, track }), {
+  store.set(PENDING_CHECKIN_COOKIE, JSON.stringify(parsed.data), {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
@@ -46,9 +46,9 @@ export async function submitHealthCheckIn(input: unknown): Promise<CheckInResult
 }
 
 /**
- * Step 2: create the account from the result screen and send the magic link.
- * The pending answers are attached as soon as the account row exists, so the
- * member's track is already set when they follow the link.
+ * Step 2: send the sign-in link from the result screen. The name, age and
+ * answers travel with the link and are saved when it is opened, so nobody can
+ * write to an account by typing its address here (AUT-1).
  */
 export async function createAccountFromCheckIn(
   _prev: unknown,
@@ -73,7 +73,7 @@ export async function createAccountFromCheckIn(
     return { ok: false, message: "Your answers expired. Please run the check-in again." };
   }
 
-  const pending = healthCheckInSchema.safeParse(JSON.parse(pendingRaw));
+  const pending = healthCheckInSchema.safeParse(parseJson(pendingRaw));
   if (!pending.success) {
     return { ok: false, message: "Your answers expired. Please run the check-in again." };
   }
@@ -81,44 +81,40 @@ export async function createAccountFromCheckIn(
   const track = computeTrack(pending.data);
   const email = normalizeEmail(parsed.data.email);
 
-  const user = await prisma.user.upsert({
-    where: { email },
-    update: { name: parsed.data.name, age: parsed.data.age, track },
-    create: {
-      email,
-      name: parsed.data.name,
-      age: parsed.data.age,
-      role: "MEMBER",
-      plan: "BASIC",
-      track,
-    },
-  });
+  const limited =
+    !(await withinLimit(`link:${email}`, 6, 900)) ||
+    !(await withinLimit(`link-ip:${await clientIp()}`, 60, 900));
+  if (limited) {
+    return { ok: false, message: "Too many attempts. Please wait 15 minutes and try again." };
+  }
 
-  await persistCheckIn(user.id, pending.data, track);
+  let link;
+  try {
+    link = await issueMagicLink(email, {
+      redirectTo: "/dashboard",
+      pending: { name: parsed.data.name, age: parsed.data.age, answers: pending.data },
+    });
+  } catch (error) {
+    console.error("[onboarding] sign-in email failed:", error);
+    return { ok: false, message: "We couldn’t send the email just now. Please try again in a minute." };
+  }
   store.delete(PENDING_CHECKIN_COOKIE);
-
-  const link = await issueMagicLink(email);
   return {
     ok: true,
     track,
     devUrl: link.devUrl,
     message: link.delivered
-      ? `Your account is ready. Check ${email} for your sign-in link.`
-      : `Your account is ready. Local mode: use the link below to open your dashboard.`,
+      ? `Open the link we sent to ${email} to finish. It expires in 20 minutes.`
+      : link.devUrl
+        ? "Local mode: no email was sent. Use the link below to open your dashboard."
+        : "Email isn’t set up on this site yet, so the link was written to the server log. Please ask staff for help.",
   };
 }
 
-async function persistCheckIn(
-  userId: string,
-  answers: { mobility: string; surgery: string; dizzy: string; joints: string },
-  track: Track,
-): Promise<void> {
-  await prisma.$transaction([
-    prisma.healthCheckIn.upsert({
-      where: { userId },
-      update: { ...answers, computedTrack: track, answeredAt: new Date() },
-      create: { userId, ...answers, computedTrack: track },
-    }),
-    prisma.user.update({ where: { id: userId }, data: { track } }),
-  ]);
+function parseJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
 }

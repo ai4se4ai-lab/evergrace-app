@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   canFollow,
   canView,
-  computeStreak,
   computeTrack,
   deriveMemberStatus,
   formatDuration,
@@ -22,8 +21,6 @@ const baseAnswers: HealthAnswers = {
   dizzy: "rarely",
   joints: "none",
 };
-
-const days = (n: number) => new Date(Date.now() - n * 86_400_000);
 
 describe("computeTrack — ports the prototype's computeTier()", () => {
   it("returns ACTIVE only when every answer is unrestricted", () => {
@@ -161,31 +158,6 @@ describe("progressPercent", () => {
   });
 });
 
-describe("computeStreak", () => {
-  it("returns 0 with no activity", () => {
-    expect(computeStreak([])).toBe(0);
-  });
-
-  it("counts consecutive days ending today", () => {
-    expect(computeStreak([days(0), days(1), days(2)])).toBe(3);
-  });
-
-  it("survives an evening practitioner who hasn't practised yet today", () => {
-    expect(computeStreak([days(1), days(2)])).toBe(2);
-  });
-
-  it("breaks when a day is missed", () => {
-    expect(computeStreak([days(0), days(1), days(3)])).toBe(2);
-  });
-
-  it("returns 0 when the last activity is older than yesterday", () => {
-    expect(computeStreak([days(4), days(5)])).toBe(0);
-  });
-
-  it("counts a day once even with several sessions", () => {
-    expect(computeStreak([days(0), days(0), days(0)])).toBe(1);
-  });
-});
 
 describe("formatting helpers", () => {
   it("formats durations in whole minutes, as the prototype did", () => {

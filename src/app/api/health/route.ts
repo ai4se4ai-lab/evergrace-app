@@ -2,11 +2,11 @@ import { NextResponse } from "next/server";
 
 import { checkDatabaseHealth } from "@/lib/health";
 
-/**
- * Readiness probe used by the `app` service's Docker healthcheck
- * (docker-compose.yml). Not a liveness check — see docs/DEPLOYMENT.md.
- */
+export const dynamic = "force-dynamic";
+
+/** Readiness probe for Docker and CI. Public, so details go to the log only. */
 export async function GET() {
   const health = await checkDatabaseHealth();
-  return NextResponse.json(health, { status: health.ok ? 200 : 503 });
+  if (!health.ok) console.error("[health] database unreachable:", health.error);
+  return NextResponse.json({ ok: health.ok }, { status: health.ok ? 200 : 503 });
 }

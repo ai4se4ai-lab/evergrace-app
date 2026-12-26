@@ -7,7 +7,7 @@ import type { RosterFilter } from "@/lib/validation";
 
 /**
  * Filters are a plain GET form, so the resulting view is a shareable URL and
- * the PDF/print route can reproduce exactly the same rows (spec §6.9).
+ * the exports can reproduce exactly the same rows (spec §6.9).
  */
 export function RosterFilters({
   action,
@@ -25,7 +25,7 @@ export function RosterFilters({
       className="mb-5 flex flex-wrap items-end gap-3.5"
       role="search"
     >
-      <Field label="Search name" htmlFor="name" className="min-w-[180px] flex-1">
+      <Field label="Search name or email" htmlFor="name" className="min-w-[180px] flex-1">
         <Input id="name" name="name" defaultValue={filter.name ?? ""} placeholder="e.g. Margaret" />
       </Field>
 
@@ -84,27 +84,4 @@ export function RosterFilters({
       ) : null}
     </form>
   );
-}
-
-/** Turns a filter back into a query string for the print route. */
-export function filterQuery(filter: RosterFilter): string {
-  const params = new URLSearchParams();
-  if (filter.name) params.set("name", filter.name);
-  if (filter.track) params.set("track", filter.track);
-  if (filter.plan) params.set("plan", filter.plan);
-  if (filter.ageMin !== undefined) params.set("ageMin", String(filter.ageMin));
-  if (filter.ageMax !== undefined) params.set("ageMax", String(filter.ageMax));
-  return params.toString();
-}
-
-/** Human-readable summary of the active filters, printed on the PDF header. */
-export function filterNote(filter: RosterFilter): string {
-  const parts: string[] = [];
-  if (filter.name) parts.push(`name “${filter.name}”`);
-  if (filter.track) parts.push(`class ${TRACK_LABEL[filter.track as keyof typeof TRACK_LABEL]}`);
-  if (filter.plan) parts.push(`plan ${PLAN_LABEL[filter.plan as keyof typeof PLAN_LABEL]}`);
-  if (filter.ageMin !== undefined || filter.ageMax !== undefined) {
-    parts.push(`age ${filter.ageMin ?? 0}–${filter.ageMax ?? "∞"}`);
-  }
-  return parts.length > 0 ? ` · Filtered by ${parts.join(", ")}` : " · All members";
 }

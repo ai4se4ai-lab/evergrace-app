@@ -13,9 +13,11 @@ import { ReadAloudHeading } from "@/components/preferences-provider";
 import { PlanBadge } from "@/components/ui/badge";
 import { Card, StatCard } from "@/components/ui/card";
 import { buttonClass } from "@/components/ui/button";
+import { Poster } from "@/components/ui/poster";
 import { VideoCard } from "@/components/video-card";
 import { getViewer } from "@/lib/auth";
 import { PLAN_UNLOCKS, TRACK_LABEL } from "@/lib/domain";
+import { localHour } from "@/lib/practice";
 import { getDashboardData } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
@@ -32,7 +34,7 @@ export default async function DashboardPage() {
     <main className="shell pb-20 pt-11">
       <ReadAloudHeading text="Your dashboard" />
 
-      <h1 className="m-0 mb-1.5 text-[2.4em]">{greeting()}, {firstName}.</h1>
+      <h1 className="m-0 mb-1.5 text-[2.4em]">{greeting(viewer.timezone)}, {firstName}.</h1>
       <p className="mb-8 text-[1.25em] text-muted">
         Here’s how your practice is going. Take it slow and enjoy it.
       </p>
@@ -78,12 +80,11 @@ export default async function DashboardPage() {
         <div className="flex flex-col overflow-hidden rounded-[20px] border-2 border-line bg-surface">
           {data.suggested ? (
             <>
-              <div className="placeholder-art relative flex h-[180px] items-center justify-center">
-                <span className="hatch-label">[ session thumbnail ]</span>
+              <Poster src={data.suggested.thumbnailUrl} className="h-[180px]">
                 <span className="absolute left-4 top-4 rounded-full bg-accent px-3.5 py-1.5 text-[0.95em] font-semibold text-white">
                   Today’s suggested session
                 </span>
-              </div>
+              </Poster>
               <div className="p-[26px]">
                 <h2 className="m-0 mb-2 text-[1.5em]">{data.suggested.title}</h2>
                 <p className="m-0 mb-[18px] text-[1.05em] text-muted">{data.suggested.metaLine}</p>
@@ -92,7 +93,7 @@ export default async function DashboardPage() {
                   className={cn(buttonClass("primary", "lg"))}
                 >
                   <PlayIcon size={22} />
-                  {data.suggested.percent > 0 ? "Continue watching" : "Start this session"}
+                  {data.suggested.percent > 0 && data.suggested.percent < 90 ? "Continue watching" : "Start this session"}
                 </Link>
                 {viewer.track ? (
                   <p className="m-0 mt-4 text-[0.98em] text-muted">
@@ -179,8 +180,8 @@ export default async function DashboardPage() {
   );
 }
 
-function greeting(): string {
-  const hour = new Date().getHours();
+function greeting(timezone: string): string {
+  const hour = localHour(new Date(), timezone);
   if (hour < 12) return "Good morning";
   if (hour < 18) return "Good afternoon";
   return "Good evening";

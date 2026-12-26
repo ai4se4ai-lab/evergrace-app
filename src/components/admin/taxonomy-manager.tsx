@@ -43,7 +43,6 @@ export function TaxonomyManager({
   const refresh = useDataRefresh();
   const [editing, setEditing] = useState<TaxonomyRow | "new" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
 
   const copy =
     kind === "category"
@@ -209,7 +208,13 @@ function EditDialog({
           </Dialog.Description>
 
           {/* Remount on target change so defaultValue tracks the selected row. */}
-          <form action={submit} key={row?.id ?? "new"}>
+          <form
+            key={row?.id ?? "new"}
+            onSubmit={(event) => {
+              event.preventDefault();
+              submit(new FormData(event.currentTarget));
+            }}
+          >
             <Field label="Name" htmlFor="name">
               <Input
                 id="name"

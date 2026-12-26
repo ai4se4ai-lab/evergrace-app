@@ -10,6 +10,9 @@ const TABS = [
   { href: "/admin/videos", label: "Videos" },
   { href: "/admin/users", label: "Members" },
   { href: "/admin/content", label: "Content" },
+  { href: "/admin/announcements", label: "Announcements" },
+  { href: "/admin/staff", label: "Staff" },
+  { href: "/admin/activity", label: "Activity" },
   { href: "/admin/settings", label: "Settings" },
 ];
 
@@ -29,7 +32,7 @@ export function AdminTabs() {
             href={tab.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "-mb-0.5 border-b-[3px] px-[22px] py-3.5 font-bold text-[1.08em]",
+              "-mb-0.5 border-b-[3px] px-4 py-3.5 font-bold text-[1.08em]",
               active ? "border-accent text-accent-dark" : "border-transparent text-muted",
             )}
           >

@@ -3,19 +3,21 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
+import { retryProcessing } from "@/actions/admin";
 import { deleteVideo, updateVideo } from "@/actions/admin-video";
 import { ConfirmButton } from "@/components/admin/confirm-button";
+import { ImageField } from "@/components/admin/image-field";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import {
   ACCESS_LABEL,
   ACCESS_LEVELS,
+  EDITABLE_STATUSES,
   INTENSITIES,
   INTENSITY_LABEL,
   STANCES,
   STANCE_LABEL,
   STATUS_LABEL,
-  VIDEO_STATUSES,
 } from "@/lib/domain";
 import type { VideoForEdit } from "@/lib/queries";
 
@@ -50,11 +52,14 @@ export function VideoEditForm({
         masterId: formData.get("masterId") || undefined,
         levelId: formData.get("levelId") || undefined,
         access: formData.get("access"),
-        status: formData.get("status"),
+        status: formData.get("status") ?? undefined,
         intensity: formData.get("intensity"),
         stance: formData.get("stance"),
         durationMinutes: formData.get("durationMinutes"),
         sourceUrl: formData.get("sourceUrl") || "",
+        thumbnailUrl: formData.get("thumbnailUrl") || "",
+        earlyAccessUntil: formData.get("earlyAccessUntil") || "",
+        changeNote: formData.get("changeNote") || undefined,
       });
 
       if (!result.ok) {
@@ -67,7 +72,13 @@ export function VideoEditForm({
   }
 
   return (
-    <form action={submit}>
+    <form
+      // Not `action`: React would reset the fields to their old values.
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit(new FormData(event.currentTarget));
+      }}
+    >
       <Field label="Title" htmlFor="title">
         <Input id="title" name="title" required defaultValue={video.title} />
       </Field>
@@ -97,19 +108,46 @@ export function VideoEditForm({
           </Select>
         </Field>
 
-        <Field
-          label="Status"
-          htmlFor="status"
-          hint="Moving to Published notifies subscribed members."
-        >
-          <Select id="status" name="status" defaultValue={video.status}>
-            {VIDEO_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {STATUS_LABEL[status]}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        {video.status === "PROCESSING" || video.status === "FAILED" ? (
+          <div>
+            <p className="m-0 mb-2 font-semibold">Status</p>
+            <p className="m-0 text-muted">
+              {video.status === "PROCESSING"
+                ? "Processing the file. You can publish it when that finishes."
+                : (video.mediaError ?? "The file couldn’t be processed.")}
+            </p>
+            {video.status === "FAILED" && video.hasUpload ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-2"
+                onClick={() =>
+                  startTransition(async () => {
+                    const result = await retryProcessing(video.id);
+                    setMessage(result.message ?? null);
+                    router.refresh();
+                  })
+                }
+              >
+                Try again
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <Field
+            label="Status"
+            htmlFor="status"
+            hint="Moving to Published notifies subscribed members."
+          >
+            <Select id="status" name="status" defaultValue={video.status}>
+              {EDITABLE_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {STATUS_LABEL[status]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
 
         <Field label="Duration (minutes)" htmlFor="durationMinutes">
           <Input
@@ -164,6 +202,20 @@ export function VideoEditForm({
             ))}
           </Select>
         </Field>
+
+        <Field
+          label="Early access until (optional)"
+          htmlFor="earlyAccessUntil"
+          hint="Premium members only, up to and including this day."
+        >
+          <Input id="earlyAccessUntil" name="earlyAccessUntil" type="date"
+            defaultValue={video.earlyAccessUntil}
+          />
+        </Field>
+      </div>
+
+      <div className="mt-4">
+        <ImageField name="thumbnailUrl" label="Picture (optional)" initial={video.thumbnailUrl} />
       </div>
 
       <Field
@@ -171,9 +223,9 @@ export function VideoEditForm({
         htmlFor="sourceUrl"
         className="mt-4"
         hint={
-          video.muxPlaybackId
-            ? `Mux playback id ${video.muxPlaybackId} takes precedence.`
-            : "Leave empty to keep the placeholder player."
+          video.hasUpload
+            ? "Not used: this video has an uploaded file."
+            : "A direct link to an MP4 or WebM file."
         }
       >
         <Input
@@ -184,6 +236,22 @@ export function VideoEditForm({
           placeholder="https://example.com/session.mp4"
         />
       </Field>
+
+      {video.status === "PUBLISHED" ? (
+        <Field
+          label="Tell followers about this change (optional)"
+          htmlFor="changeNote"
+          className="mt-4"
+          hint="Leave empty to save quietly."
+        >
+          <Input
+            id="changeNote"
+            name="changeNote"
+            maxLength={160}
+            placeholder="e.g. Now with a slower warm-up"
+          />
+        </Field>
+      ) : null}
 
       {error ? (
         <p className="mt-4 font-semibold text-warn" role="alert">

@@ -3,9 +3,24 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   output: "standalone",
-  // The prototype's static reference files live at the repo root and are not
-  // part of the Next build. Keep the build surface to src/ + prisma/.
+  // `npm run lint` is its own CI step.
   eslint: { ignoreDuringBuilds: true },
+  serverExternalPackages: ["pg"],
+  // Read at run time by the PDF export, so tracing cannot see it.
+  outputFileTracingIncludes: { "/api/admin/export/*": ["./assets/fonts/*"] },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+    ];
+  },
   experimental: {
     // Server Actions are used for every mutation that does not need a webhook.
     serverActions: { bodySizeLimit: "4mb" },

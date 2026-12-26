@@ -13,7 +13,7 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const result = await recordProgress(await request.json());
-    return NextResponse.json(result, { status: result.ok ? 200 : 400 });
+    return NextResponse.json(result, { status: result.ok ? 200 : 403 });
   } catch {
     return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
   }

@@ -18,8 +18,9 @@ export function SiteHeader({ viewer }: { viewer: Viewer | null }) {
   const isAdmin = viewer?.role === "ADMIN";
 
   return (
-    <header className="no-print sticky top-0 z-40 flex flex-wrap items-center gap-5 border-b-2 border-line bg-surface px-7 py-4">
-      <Link href="/" aria-label="EverGrace home" className="flex items-center gap-3">
+    // Pinned on wide screens only: wrapped on a phone it would cover 40% of the page.
+    <header className="no-print z-40 flex flex-wrap items-center gap-3 border-b-2 border-line bg-surface px-4 py-3 md:sticky md:top-0 md:gap-5 md:px-7 md:py-4">
+      <Link href="/" className="flex items-center gap-3">
         <span
           className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-[1.25em] font-bold text-white"
           aria-hidden
@@ -29,12 +30,12 @@ export function SiteHeader({ viewer }: { viewer: Viewer | null }) {
         <span className="font-display text-[1.2em] font-extrabold">EverGrace</span>
       </Link>
 
-      <nav aria-label="Main" className="ml-2 flex flex-wrap gap-1.5">
+      <nav aria-label="Main" className="flex flex-wrap gap-x-1.5 md:ml-2">
         {NAV.map((item) => (
           <Link
             key={item.href}
             href={item.href}
-            className="min-h-touch rounded-control px-4 py-3 font-semibold hover:bg-accent-soft"
+            className="min-h-touch rounded-control px-3 py-3 font-semibold md:px-4 hover:bg-accent-soft"
           >
             {item.label}
           </Link>
@@ -42,7 +43,7 @@ export function SiteHeader({ viewer }: { viewer: Viewer | null }) {
         {viewer ? (
           <Link
             href="/dashboard"
-            className="min-h-touch rounded-control px-4 py-3 font-semibold hover:bg-accent-soft"
+            className="min-h-touch rounded-control px-3 py-3 font-semibold md:px-4 hover:bg-accent-soft"
           >
             Dashboard
           </Link>
@@ -50,14 +51,14 @@ export function SiteHeader({ viewer }: { viewer: Viewer | null }) {
         {isAdmin ? (
           <Link
             href="/admin/reports"
-            className="min-h-touch rounded-control px-4 py-3 font-semibold hover:bg-accent-soft"
+            className="min-h-touch rounded-control px-3 py-3 font-semibold md:px-4 hover:bg-accent-soft"
           >
             Admin
           </Link>
         ) : null}
       </nav>
 
-      <div className="ml-auto flex flex-wrap items-center gap-3.5">
+      <div className="flex flex-wrap items-center gap-2.5 md:ml-auto md:gap-3.5">
         <ThemeSwitch />
 
         {viewer ? (

@@ -1,19 +1,24 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { consumeMagicLink } from "@/lib/auth";
+import { env } from "@/lib/env";
 
-/** Magic-link landing point. Consumes the token, then sends the member home. */
+/** Where a sign-in link lands. Spends the token, then sends the member on. */
 export async function GET(request: NextRequest) {
+  // Built from APP_URL: inside a container `request.url` is the bind address.
+  const go = (path: string) => {
+    const url = new URL(path, env.appUrl);
+    // Paths are checked before they are stored; never leave the site regardless.
+    return NextResponse.redirect(url.origin === new URL(env.appUrl).origin ? url : new URL("/", env.appUrl));
+  };
+
   const token = request.nextUrl.searchParams.get("token");
-  if (!token) {
-    return NextResponse.redirect(new URL("/login?error=missing-token", request.url));
-  }
+  if (!token) return go("/login?error=missing-token");
 
-  const viewer = await consumeMagicLink(token);
-  if (!viewer) {
-    return NextResponse.redirect(new URL("/login?error=expired", request.url));
-  }
+  const result = await consumeMagicLink(token);
+  if (!result) return go("/login?error=expired");
 
-  const next = viewer.track ? "/dashboard" : "/onboarding";
-  return NextResponse.redirect(new URL(next, request.url));
+  const { viewer, redirectTo } = result;
+  const home = viewer.role === "ADMIN" ? "/admin/reports" : viewer.track ? "/dashboard" : "/onboarding";
+  return go(redirectTo ?? home);
 }

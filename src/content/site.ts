@@ -46,7 +46,7 @@ export const features: Feature[] = [
     kicker: "Feel connected",
     title: "A gentle community",
     description:
-      "Track your streak, note how you feel each day, and share quiet encouragement with others on the path.",
+      "Follow the teachers and topics you like, hear when new sessions arrive, and note how you feel each day.",
     ctaLabel: "See your dashboard",
     href: "/dashboard",
   },

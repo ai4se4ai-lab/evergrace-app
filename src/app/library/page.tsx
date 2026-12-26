@@ -2,38 +2,52 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { ReadAloudHeading } from "@/components/preferences-provider";
+import { Button, buttonClass } from "@/components/ui/button";
+import { Field, Input, Select } from "@/components/ui/field";
 import { VideoCard } from "@/components/video-card";
 import { getViewer } from "@/lib/auth";
-import { INTENSITIES, INTENSITY_LABEL, STANCES, STANCE_LABEL } from "@/lib/domain";
+import {
+  catalogHref,
+  LENGTH_LABEL,
+  LENGTHS,
+  parseCatalogFilters,
+  SORT_LABEL,
+  SORTS,
+  type CatalogFilters,
+} from "@/lib/catalog";
+import {
+  ACCESS_LABEL,
+  ACCESS_LEVELS,
+  INTENSITIES,
+  INTENSITY_LABEL,
+  STANCE_LABEL,
+  STANCES,
+} from "@/lib/domain";
 import { getCatalog, getCatalogFacets } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Video library" };
 
-type Search = {
-  focus?: string;
-  intensity?: string;
-  stance?: string;
-  master?: string;
-};
-
 /**
  * Filters are query-string driven so every view is shareable, bookmarkable, and
- * server-rendered (spec §6.7).
+ * server-rendered (spec §6.7). The form is a plain GET, so it needs no script.
  */
 export default async function LibraryPage({
   searchParams,
 }: {
-  searchParams: Promise<Search>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [filters, viewer, facets] = await Promise.all([
-    searchParams,
-    getViewer(),
-    getCatalogFacets(),
-  ]);
+  const [raw, viewer, facets] = await Promise.all([searchParams, getViewer(), getCatalogFacets()]);
+  const filters = parseCatalogFilters(raw);
+  const { videos, total, page, pages } = await getCatalog(filters, viewer);
+  const { sort: _sort, page: _page, ...narrowing } = filters;
+  const filtered = Object.keys(narrowing).length > 0;
 
-  const videos = await getCatalog(filters, viewer);
-  const activeFilters = Object.entries(filters).filter(([, value]) => Boolean(value));
+  const focusOptions = [
+    { label: "All videos", focus: undefined },
+    ...facets.categories.map(({ name }) => ({ label: name, focus: name as string | undefined })),
+    { label: "Seated only", focus: "Seated" },
+  ];
 
   return (
     <main className="shell pb-20 pt-11">
@@ -44,68 +58,105 @@ export default async function LibraryPage({
         Every video tells you exactly what to expect before you begin.
       </p>
 
-      <div className="flex flex-col gap-4">
-        <FilterRow
-          legend="Focus area"
-          options={[
-            { label: "All videos", href: buildHref(filters, { focus: undefined }) , active: !filters.focus },
-            ...facets.categories.map((category) => ({
-              label: category.name,
-              href: buildHref(filters, { focus: category.name }),
-              active: filters.focus === category.name,
-            })),
-            {
-              label: "Seated only",
-              href: buildHref(filters, { focus: "Seated" }),
-              active: filters.focus === "Seated",
-            },
-          ]}
-        />
+      <nav aria-label="Focus area" className="mb-5 flex flex-wrap items-center gap-3">
+        {focusOptions.map(({ label, focus }) => {
+          const active = filters.focus === focus;
+          return (
+            <Link
+              key={label}
+              href={catalogHref(filters, { focus })}
+              aria-current={active}
+              className={cn(
+                "inline-flex min-h-touch items-center rounded-full border-2 px-[18px] py-2 font-semibold",
+                active
+                  ? "border-accent bg-accent text-white"
+                  : "border-line text-fg hover:bg-accent-soft",
+              )}
+            >
+              {label}
+            </Link>
+          );
+        })}
+      </nav>
 
-        <FilterRow
-          legend="Intensity"
-          options={[
-            { label: "Any", href: buildHref(filters, { intensity: undefined }), active: !filters.intensity },
-            ...INTENSITIES.map((intensity) => ({
-              label: INTENSITY_LABEL[intensity],
-              href: buildHref(filters, { intensity }),
-              active: filters.intensity === intensity,
-            })),
-          ]}
-        />
-
-        <FilterRow
-          legend="Stance"
-          options={[
-            { label: "Any", href: buildHref(filters, { stance: undefined }), active: !filters.stance },
-            ...STANCES.map((stance) => ({
-              label: STANCE_LABEL[stance],
-              href: buildHref(filters, { stance }),
-              active: filters.stance === stance,
-            })),
-          ]}
-        />
-
-        <FilterRow
-          legend="Master"
-          options={[
-            { label: "Any", href: buildHref(filters, { master: undefined }), active: !filters.master },
-            ...facets.masters.map((master) => ({
-              label: master.name,
-              href: buildHref(filters, { master: master.name }),
-              active: filters.master === master.name,
-            })),
-          ]}
-        />
-      </div>
+      <form
+        // Remount when the address changes, so "Clear filters" empties the fields.
+        key={JSON.stringify(filters)}
+        method="get"
+        action="/library"
+        role="search"
+        aria-label="Search and filter videos"
+        className="rounded-card border-2 border-line bg-surface p-5"
+      >
+        {filters.focus ? <input type="hidden" name="focus" value={filters.focus} /> : null}
+        <Field label="Search" htmlFor="q">
+          <Input
+            id="q"
+            name="q"
+            type="search"
+            maxLength={100}
+            defaultValue={filters.q ?? ""}
+            placeholder="Title, topic or instructor"
+          />
+        </Field>
+        <div className="mt-4 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          <FilterSelect
+            name="access"
+            label="Access"
+            value={filters.access}
+            options={ACCESS_LEVELS.map((key) => [key, ACCESS_LABEL[key]])}
+          />
+          <FilterSelect
+            name="intensity"
+            label="Intensity"
+            value={filters.intensity}
+            options={INTENSITIES.map((key) => [key, INTENSITY_LABEL[key]])}
+          />
+          <FilterSelect
+            name="stance"
+            label="Stance"
+            value={filters.stance}
+            options={STANCES.map((key) => [key, STANCE_LABEL[key]])}
+          />
+          <FilterSelect
+            name="length"
+            label="Length"
+            value={filters.length}
+            options={LENGTHS.map((key) => [key, LENGTH_LABEL[key]])}
+          />
+          <FilterSelect
+            name="master"
+            label="Master"
+            value={filters.master}
+            options={facets.masters.map(({ name }) => [name, name])}
+          />
+          <FilterSelect
+            name="level"
+            label="Level"
+            value={filters.level}
+            options={facets.levels.map(({ id, name }) => [id, name])}
+          />
+          <Field label="Sort by" htmlFor="sort">
+            <Select id="sort" name="sort" defaultValue={filters.sort}>
+              {SORTS.map((key) => (
+                <option key={key} value={key}>
+                  {SORT_LABEL[key]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Button type="submit" className="self-end">
+            Show videos
+          </Button>
+        </div>
+      </form>
 
       <div className="my-7 flex flex-wrap items-center gap-4">
-        <p className="m-0 text-[1.05em] text-muted">
-          {activeFilters.length === 0
-            ? `Showing all ${videos.length} videos`
-            : `Showing ${videos.length} ${videos.length === 1 ? "video" : "videos"}`}
+        <p className="m-0 text-[1.05em] text-muted" role="status">
+          {filtered ? "Found" : "Showing all"} {total} {total === 1 ? "video" : "videos"}
+          {pages > 1 ? `, page ${page} of ${pages}` : ""}
         </p>
-        {activeFilters.length > 0 ? (
+        {filtered ? (
           <Link href="/library" className="font-bold text-accent-dark underline">
             Clear filters
           </Link>
@@ -121,53 +172,62 @@ export default async function LibraryPage({
           .
         </p>
       ) : (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {videos.map((video) => (
-            <VideoCard key={video.id} video={video} saved={viewer ? video.saved : undefined} />
-          ))}
-        </div>
+        <>
+          <h2 className="sr-only">Videos</h2>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {videos.map((video) => (
+              <VideoCard key={video.id} video={video} saved={viewer ? video.saved : undefined} />
+            ))}
+          </div>
+        </>
       )}
+
+      {pages > 1 ? <Pager filters={filters} page={page} pages={pages} /> : null}
     </main>
   );
 }
 
-function FilterRow({
-  legend,
+function FilterSelect({
+  name,
+  label,
+  value,
   options,
 }: {
-  legend: string;
-  options: { label: string; href: string; active: boolean }[];
+  name: string;
+  label: string;
+  value?: string;
+  options: (readonly [string, string])[];
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <span className="w-[7.5rem] flex-none font-semibold text-muted">{legend}</span>
-      {options.map((option) => (
-        <Link
-          key={`${legend}-${option.label}`}
-          href={option.href}
-          aria-current={option.active}
-          className={cn(
-            "min-h-touch rounded-full border-2 px-[18px] py-2.5 font-semibold",
-            option.active
-              ? "border-accent bg-accent text-white"
-              : "border-line text-fg hover:bg-accent-soft",
-          )}
-        >
-          {option.label}
-        </Link>
-      ))}
-    </div>
+    <Field label={label} htmlFor={name}>
+      <Select id={name} name={name} defaultValue={value ?? ""}>
+        <option value="">Any</option>
+        {options.map(([key, text]) => (
+          <option key={key} value={key}>
+            {text}
+          </option>
+        ))}
+      </Select>
+    </Field>
   );
 }
 
-function buildHref(current: Search, patch: Partial<Search>): string {
-  const params = new URLSearchParams();
-  const merged = { ...current, ...patch };
-
-  for (const [key, value] of Object.entries(merged)) {
-    if (value) params.set(key, value);
-  }
-
-  const query = params.toString();
-  return query ? `/library?${query}` : "/library";
+function Pager({ filters, page, pages }: { filters: CatalogFilters; page: number; pages: number }) {
+  return (
+    <nav aria-label="Pages" className="mt-10 flex flex-wrap items-center justify-center gap-4">
+      {page > 1 ? (
+        <Link className={buttonClass("outline")} href={catalogHref(filters, { page: page - 1 })}>
+          ‹ Previous
+        </Link>
+      ) : null}
+      <span className="font-semibold">
+        Page {page} of {pages}
+      </span>
+      {page < pages ? (
+        <Link className={buttonClass("outline")} href={catalogHref(filters, { page: page + 1 })}>
+          Next ›
+        </Link>
+      ) : null}
+    </nav>
+  );
 }

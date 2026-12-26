@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { ChevronLeftIcon, ChevronRightIcon, PlayIcon } from "@/components/icons";
+import { ChevronLeftIcon, ChevronRightIcon } from "@/components/icons";
 import { buttonClass } from "@/components/ui/button";
 import type { Feature } from "@/content/site";
 import { cn } from "@/lib/utils";
@@ -48,13 +48,9 @@ export function FeatureCarousel({ features }: { features: Feature[] }) {
           aria-atomic="true"
         >
           <div className="placeholder-art relative flex min-h-[220px] items-center justify-center">
-            <Link
-              href="/library"
-              aria-label={`Watch a sample of ${active.title}`}
-              className="flex h-[82px] w-[82px] items-center justify-center rounded-full bg-[rgba(251,248,242,.94)] text-accent shadow-[0_6px_20px_rgba(0,0,0,.2)]"
-            >
-              <PlayIcon size={34} />
-            </Link>
+            <span className="text-[7em] leading-none text-accent-dark" aria-hidden>
+              {active.icon}
+            </span>
           </div>
 
           <div className="flex flex-col justify-center px-8 py-12 md:px-[46px]">

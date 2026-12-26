@@ -1,16 +1,17 @@
 import { z } from "zod";
 
+import { safePath } from "./urls";
 import {
   ACCESS_LEVELS,
+  EDITABLE_STATUSES,
   FOLLOW_KINDS,
   INTENSITIES,
   PLANS,
   SAVED_KINDS,
   STANCES,
-  VIDEO_STATUSES,
 } from "./domain";
 
-/** Shared between React Hook Form on the client and every server entry point. */
+/** Shared by every server entry point. */
 
 export const emailSchema = z
   .string()
@@ -43,16 +44,55 @@ export const moodSchema = z.object({
 export const followSchema = z.object({
   kind: z.enum(FOLLOW_KINDS),
   targetId: z.string().min(1),
+  following: z.boolean(),
 });
 
 export const progressSchema = z.object({
   videoId: z.string().min(1),
-  secondsWatched: z.coerce.number().int().min(0).max(60 * 60 * 12),
+  /** Seconds actually played since the last report. */
+  played: z.number().min(0).max(86_400),
+  /** Where the playhead is, to resume from. */
+  position: z.number().min(0).max(86_400),
+  timezone: z.string().max(64).optional(),
 });
+
+export const profileSchema = z.object({
+  name: z.string().trim().max(80),
+  age: z.preprocess(
+    (value) => (value === "" || value === null ? undefined : value),
+    z.coerce.number().int().min(18, "Age must be 18 or over.").max(120).optional(),
+  ),
+});
+
+export const notificationSettingsSchema = z.object({
+  notifyInApp: z.boolean(),
+  notifyEmail: z.boolean(),
+});
+
+export const announcementSchema = z
+  .object({
+    title: z.string().trim().min(3, "Give the announcement a title.").max(120),
+    body: z.string().trim().min(3, "Write the message.").max(1000),
+    audience: z.enum(["ALL", "PLAN", "CATEGORY"]),
+    audienceValue: z.string().optional(),
+  })
+  .refine((value) => value.audience === "ALL" || value.audienceValue, "Choose who should get it.");
+
+export const staffInviteSchema = z.object({
+  email: emailSchema,
+  name: z.string().trim().min(2, "Enter their name.").max(80),
+});
+
+export const passwordSchema = z
+  .string()
+  .min(12, "Use at least 12 characters.")
+  // bcrypt ignores everything after 72 bytes.
+  .refine((value) => Buffer.byteLength(value) <= 72, "Use 72 characters or fewer.");
 
 export const savedVideoSchema = z.object({
   videoId: z.string().min(1),
   kind: z.enum(SAVED_KINDS),
+  saved: z.boolean(),
 });
 
 export const lessonCompletionSchema = z.object({
@@ -62,7 +102,10 @@ export const lessonCompletionSchema = z.object({
 
 export const planChangeSchema = z.object({
   plan: z.enum(PLANS),
-  returnTo: z.string().startsWith("/").optional(),
+  returnTo: z
+    .string()
+    .optional()
+    .transform((path) => safePath(path) ?? undefined),
 });
 
 export const preferencesSchema = z.object({
@@ -78,6 +121,25 @@ export type Preferences = z.infer<typeof preferencesSchema>;
 // Admin
 // ---------------------------------------------------------------------------
 
+/** http(s) only: `javascript:` is also a valid URL. */
+const webUrl = z
+  .string()
+  .trim()
+  .url("Enter a full https:// URL.")
+  .refine((value) => /^https?:\/\//i.test(value), "Enter a full https:// URL.");
+const optionalWebUrl = webUrl.optional().or(z.literal(""));
+/** Either a web address or a picture uploaded here. */
+const optionalImage = webUrl
+  .or(z.string().regex(/^\/api\/images\/[a-f0-9-]{36}\.(png|jpg|webp)$/))
+  .optional()
+  .or(z.literal(""));
+/** A calendar day; early access runs to the end of it. */
+const optionalDay = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date.")
+  .optional()
+  .or(z.literal(""));
+
 export const videoAccessSchema = z.object({
   videoId: z.string().min(1),
   access: z.enum(ACCESS_LEVELS),
@@ -85,7 +147,7 @@ export const videoAccessSchema = z.object({
 
 export const videoStatusSchema = z.object({
   videoId: z.string().min(1),
-  status: z.enum(VIDEO_STATUSES),
+  status: z.enum(EDITABLE_STATUSES),
 });
 
 export const videoUploadSchema = z.object({
@@ -98,8 +160,11 @@ export const videoUploadSchema = z.object({
   stance: z.enum(STANCES),
   durationMinutes: z.coerce.number().int().min(1).max(180),
   summary: z.string().trim().max(400).optional(),
-  sourceUrl: z.string().trim().url("Enter a full https:// URL.").optional().or(z.literal("")),
+  sourceUrl: optionalWebUrl,
+  thumbnailUrl: optionalImage,
+  earlyAccessUntil: optionalDay,
   uploadId: z.string().optional(),
+  mediaKey: z.string().optional(),
   publishImmediately: z.boolean().default(true),
 });
 
@@ -123,11 +188,15 @@ export const videoUpdateSchema = z.object({
   masterId: z.string().optional(),
   levelId: z.string().optional(),
   access: z.enum(ACCESS_LEVELS),
-  status: z.enum(VIDEO_STATUSES),
+  status: z.enum(EDITABLE_STATUSES).optional(),
+  /** Message for followers about this edit. Empty means tell nobody. */
+  changeNote: z.string().trim().max(160).optional(),
   intensity: z.enum(INTENSITIES),
   stance: z.enum(STANCES),
   durationMinutes: z.coerce.number().int().min(1).max(180),
-  sourceUrl: z.string().trim().url("Enter a full https:// URL.").optional().or(z.literal("")),
+  sourceUrl: optionalWebUrl,
+  thumbnailUrl: optionalImage,
+  earlyAccessUntil: optionalDay,
 });
 
 export const chapterSchema = z.object({
@@ -171,7 +240,7 @@ export const blogPostSchema = z.object({
   excerpt: z.string().trim().min(10, "Write a one-line excerpt.").max(300),
   body: z.string().trim().min(50, "The post needs a body."),
   readMinutes: z.coerce.number().int().min(1).max(60),
-  thumbnailUrl: z.string().trim().url().optional().or(z.literal("")),
+  thumbnailUrl: optionalImage,
 });
 
 export const teamMemberSchema = z.object({
@@ -180,7 +249,7 @@ export const teamMemberSchema = z.object({
   role: z.string().trim().min(2, "Give their role.").max(120),
   bio: z.string().trim().min(10, "Write a short bio.").max(600),
   initials: z.string().trim().max(3).optional(),
-  photoUrl: z.string().trim().url().optional().or(z.literal("")),
+  photoUrl: optionalImage,
 });
 
 export const reorderSchema = z.object({

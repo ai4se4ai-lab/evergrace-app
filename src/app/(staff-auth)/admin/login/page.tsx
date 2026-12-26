@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { AdminLoginForm } from "@/components/admin/admin-login-form";
 import { getViewer } from "@/lib/auth";
+import { safePath } from "@/lib/urls";
 
 export const metadata: Metadata = { title: "Admin sign-in" };
 
@@ -15,8 +16,12 @@ export const metadata: Metadata = { title: "Admin sign-in" };
  * which would render the layout again, forever. The URL is still /admin/login,
  * because route groups don't appear in the path.
  */
-export default async function AdminLoginPage() {
-  const viewer = await getViewer();
+export default async function AdminLoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const [viewer, { next }] = await Promise.all([getViewer(), searchParams]);
   if (viewer?.role === "ADMIN") redirect("/admin/reports");
 
   return (
@@ -33,9 +38,14 @@ export default async function AdminLoginPage() {
           Restricted area. Staff credentials required.
         </p>
 
-        <AdminLoginForm />
+        <AdminLoginForm next={safePath(next) ?? undefined} />
 
         <p className="mt-5 text-center">
+          <Link href="/admin/forgot-password" className="font-bold text-accent-dark underline">
+            Forgot your password?
+          </Link>
+        </p>
+        <p className="mt-3 text-center">
           <Link href="/" className="text-muted underline">
             Back to site
           </Link>

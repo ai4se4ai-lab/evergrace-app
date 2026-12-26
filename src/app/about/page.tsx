@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { ReadAloudHeading } from "@/components/preferences-provider";
 import { Eyebrow } from "@/components/ui/badge";
+import { Poster } from "@/components/ui/poster";
 import { aboutPillars } from "@/content/site";
 import { prisma } from "@/lib/db";
 
@@ -61,14 +62,18 @@ export default async function AboutPage() {
               key={member.id}
               className="flex flex-col overflow-hidden rounded-[18px] border-2 border-line bg-surface"
             >
-              <div className="placeholder-art flex aspect-[4/5] items-center justify-center">
-                <span
+              <Poster
+                src={member.photoUrl}
+                alt={`Portrait of ${member.name}`}
+                className="flex aspect-[4/5] items-center justify-center"
+              >
+                {member.photoUrl ? null : <span
                   className="flex h-20 w-20 items-center justify-center rounded-full bg-accent text-[1.6em] font-extrabold text-white"
                   aria-hidden
                 >
                   {member.initials || member.name.slice(0, 2).toUpperCase()}
-                </span>
-              </div>
+                </span>}
+              </Poster>
               <div className="px-[22px] pb-6 pt-5">
                 <h3 className="m-0 mb-1 text-[1.3em]">{member.name}</h3>
                 <div className="mb-3 text-[1.02em] font-semibold text-accent-dark">

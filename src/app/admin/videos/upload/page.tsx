@@ -5,7 +5,6 @@ import { UploadForm } from "@/components/admin/upload-form";
 import { Card } from "@/components/ui/card";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { muxConfigured } from "@/lib/media";
 
 export const metadata: Metadata = { title: "Upload a video" };
 
@@ -35,7 +34,6 @@ export default async function UploadPage() {
           categories={categories.map((c) => ({ id: c.id, name: c.name }))}
           masters={masters.map((m) => ({ id: m.id, name: m.name }))}
           levels={levels.map((l) => ({ id: l.id, name: l.name }))}
-          muxConfigured={muxConfigured}
         />
       </Card>
     </div>

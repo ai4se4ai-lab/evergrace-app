@@ -18,7 +18,7 @@ test("landing page presents the hero and both calls to action", async ({ page })
 test("library shows each video's details before playback, locked or not", async ({ page }) => {
   await page.goto("/library");
 
-  const firstCard = page.getByRole("button").filter({ hasText: "Intensity" }).first();
+  const firstCard = page.getByRole("article").first();
   await expect(firstCard).toContainText("Intensity");
   await expect(firstCard).toContainText("Stance");
   await expect(firstCard).toContainText("Focus");
@@ -31,6 +31,25 @@ test("focus filters are query-string driven and shareable", async ({ page }) => 
     "aria-current",
     "true",
   );
+});
+
+test("the library is searched, filtered, sorted and paged by its address", async ({ page }) => {
+  await page.goto("/library");
+  await page.getByRole("searchbox").fill("breath");
+  await page.getByLabel("Access").selectOption("FREE");
+  await page.getByLabel("Sort by").selectOption("shortest");
+  await page.getByRole("button", { name: "Show videos" }).click();
+  await expect(page).toHaveURL(/q=breath/);
+  await expect(page.getByRole("article").first()).toContainText("Three Calm Breaths");
+  for (const card of await page.getByRole("article").all()) await expect(card).toContainText("Free");
+
+  await page.goto("/library?q=nothing-like-this");
+  await expect(page.getByRole("article")).toHaveCount(0);
+
+  await page.goto("/library");
+  await page.getByRole("link", { name: /Next/ }).click();
+  await expect(page).toHaveURL(/page=2/);
+  await expect(page.getByRole("article").first()).toBeVisible();
 });
 
 test("a premium video is locked for a signed-out visitor", async ({ page }) => {
@@ -51,6 +70,7 @@ test("a free video plays for a signed-out visitor", async ({ page }) => {
 test("the health check-in scores answers and recommends a track", async ({ page }) => {
   await page.goto("/onboarding");
   await page.getByRole("button", { name: "Start the check-in" }).click();
+  await expect(page.locator("legend")).toBeInViewport({ ratio: 1 });
 
   await page.getByText("Seated in a chair").click();
   await page.getByRole("button", { name: "Continue" }).click();

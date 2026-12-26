@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { ADMIN_EMAIL, RUN, signInStaff as signIn } from "./support";
+
 /**
  * Admin console coverage, including the mutations. Signs in through the real
  * credentials form rather than injecting a session, so the login path is
@@ -10,20 +12,6 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
  * spec restores whatever it changed. The config pins `workers: 1` because these
  * specs share one database.
  */
-
-const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "admin@evergrace.example";
-const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "EverGrace!Admin1";
-
-/** Unique per run, so leftovers from a failed run never clash. */
-const RUN = `E2E${Date.now().toString(36).slice(-5)}`;
-
-async function signIn(page: Page) {
-  await page.goto("/admin/login");
-  await page.getByLabel("Work email").fill(ADMIN_EMAIL);
-  await page.getByLabel("Password").fill(ADMIN_PASSWORD);
-  await page.getByRole("button", { name: "Sign in to admin" }).click();
-  await expect(page).toHaveURL(/\/admin\/reports/);
-}
 
 /** A record's row. Scoped to list items so toasts and dialogs don't match. */
 function row(page: Page, text: string): Locator {
@@ -108,6 +96,9 @@ test.describe("signed in as staff", () => {
       ["Videos", /\/admin\/videos/],
       ["Members", /\/admin\/users/],
       ["Content", /\/admin\/content/],
+      ["Announcements", /\/admin\/announcements/],
+      ["Staff", /\/admin\/staff/],
+      ["Activity", /\/admin\/activity/],
       ["Settings", /\/admin\/settings/],
       ["Reports & Impact", /\/admin\/reports/],
     ] as const) {
@@ -123,7 +114,7 @@ test.describe("signed in as staff", () => {
     await expect(page.getByRole("heading", { name: "New members per month" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Margaret Ellison" })).toBeVisible();
 
-    await page.getByLabel("Search name").fill("Margaret");
+    await page.getByLabel("Search name or email").fill("Margaret");
     await page.getByRole("button", { name: "Apply filters" }).click();
 
     await expect(page).toHaveURL(/name=Margaret/);
@@ -141,7 +132,7 @@ test.describe("signed in as staff", () => {
     await expect(page.getByText("Movement preference")).toBeVisible();
     await expect(page.getByText(/HIPAA \/ PIPEDA/)).toBeVisible();
 
-    // v1 is read-only for members (spec §6.11).
+    // Staff can never delete a member (spec §6.11).
     await expect(page.getByRole("button", { name: /Delete member/ })).toHaveCount(0);
   });
 
@@ -245,6 +236,22 @@ test.describe("signed in as staff", () => {
     await transcript.fill(original);
     await page.getByRole("button", { name: "Save transcript" }).click();
     await expect(page.getByRole("status")).toContainText(`${originalLines} transcript line`);
+  });
+
+  // A loading.tsx above these pages left about one save in eight on "Saving…"
+  // for good (Next 15.5): the server had answered, the page never showed it.
+  test("saving over and over never leaves the page stuck", async ({ page }) => {
+    test.slow();
+    await page.goto("/admin/videos");
+    await page.getByRole("link", { name: "Seated Balance & Breathing" }).click();
+    const transcript = page.getByLabel("Transcript lines");
+    const original = await transcript.inputValue();
+    for (const text of [...Array.from({ length: 30 }, (_, take) => `0:05  Take ${take}.`), original]) {
+      await transcript.fill(text);
+      await page.getByRole("button", { name: "Save transcript" }).click();
+      await expect(page.getByText("unsaved changes")).toBeHidden();
+      await expect(page.getByRole("button", { name: "Save transcript" })).toBeVisible();
+    }
   });
 
   test("a focus area still in use cannot be deleted", async ({ page }) => {
@@ -358,7 +365,7 @@ test.describe("signed in as staff", () => {
 
     // It is live on the public journal.
     await page.goto("/blog");
-    await expect(page.getByRole("link", { name: title })).toBeVisible();
+    await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
 
     await page.goto("/admin/content/blog");
     await row(page, title).getByRole("button", { name: "Delete" }).click();
@@ -410,18 +417,6 @@ test.describe("signed in as staff", () => {
     await expect(page.getByText("Email delivery")).toBeVisible();
     await expect(page.getByText("Secrets are never displayed")).toBeVisible();
     await expect(page.getByText("Local mode").first()).toBeVisible();
-  });
-
-  test("PDF export routes carry the confidentiality footer and honour filters", async ({ page }) => {
-    await page.goto("/admin/reports/print?name=Margaret");
-
-    await expect(page.getByText("Member Progress Report")).toBeVisible();
-    await expect(page.getByText(/Filtered by name/)).toBeVisible();
-    await expect(page.getByText(/Confidential — member health data/)).toBeVisible();
-
-    // Only the filtered member appears.
-    await expect(page.getByRole("cell", { name: "Margaret Ellison" })).toBeVisible();
-    await expect(page.getByRole("cell", { name: "Harold Weiss" })).toHaveCount(0);
   });
 
   test("the video catalog links through to a full edit screen", async ({ page }) => {

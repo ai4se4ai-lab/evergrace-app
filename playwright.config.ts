@@ -1,50 +1,43 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * End-to-end suite. Requires a seeded database and Playwright browsers:
+ * End-to-end suites, run against a whole running stack:
  *
- *   npm run setup
- *   npx playwright install chromium
- *   npm run test:e2e
+ *   docker compose up -d --build --wait
+ *   npx playwright install chrome
+ *   npm run test:e2e            (npm run test:smoke for the quick check)
  *
- * By default this builds and serves the app on PORT (3000). Two escape hatches:
+ *   E2E_BASE_URL     the app      (http://localhost:3000)
+ *   E2E_MAIL_URL     its mailbox  (http://localhost:8025)
+ *   E2E_BROWSER      path of a Chromium with H.264, where Chrome is not available
  *
- *   PORT=3210 npm run test:e2e          # different port, e.g. 3000 is taken
- *   E2E_BASE_URL=http://localhost:3210 npm run test:e2e
- *                                       # reuse a server you started yourself
- *                                       # (skips the managed webServer entirely)
- *
- * The managed server runs a production build rather than `next dev`, because a
- * cold dev compile can exceed the startup timeout on slower machines — and
- * because that is closer to what users actually get.
+ * Chrome rather than Playwright's Chromium, which cannot play H.264 video.
  */
-const port = Number(process.env.PORT ?? 3000);
-const externalBaseUrl = process.env.E2E_BASE_URL;
-const baseURL = externalBaseUrl ?? `http://localhost:${port}`;
+const executablePath = process.env.E2E_BROWSER;
 
 export default defineConfig({
   testDir: "./e2e",
-  // Admin specs mutate shared reference data (categories, posts), so they must
-  // not race each other against one database.
+  // Staff specs change shared demo content, so they must not race each other.
   fullyParallel: false,
   workers: 1,
+  timeout: 45_000,
+  expect: { timeout: 10_000 },
   forbidOnly: Boolean(process.env.CI),
-  retries: process.env.CI ? 2 : 0,
-  reporter: "list",
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }], ["github"]] : "list",
   use: {
-    baseURL,
-    trace: "on-first-retry",
+    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3000",
+    actionTimeout: 15_000,
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  ...(externalBaseUrl
-    ? {}
-    : {
-        webServer: {
-          command: `npm run build && npx next start -p ${port}`,
-          url: baseURL,
-          reuseExistingServer: !process.env.CI,
-          timeout: 240_000,
-          stdout: "pipe",
-        },
-      }),
+  projects: [
+    {
+      name: "chrome",
+      use: {
+        ...devices["Desktop Chrome"],
+        ...(executablePath ? { launchOptions: { executablePath, args: ["--no-sandbox"] } } : { channel: "chrome" }),
+      },
+    },
+  ],
 });

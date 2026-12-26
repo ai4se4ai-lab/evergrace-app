@@ -16,6 +16,10 @@ export const env = {
   appUrl: optional("APP_URL") ?? "http://localhost:3000",
   authSecret: optional("AUTH_SECRET") ?? "evergrace-insecure-dev-secret",
   cronSecret: optional("CRON_SECRET"),
+  /** Where uploaded videos, posters and images are kept in local media mode. */
+  mediaRoot: optional("MEDIA_ROOT") ?? "./data/media",
+  /** Runs the outbox and billing loops inside this process. */
+  workerEnabled: optional("WORKER_ENABLED") !== "false",
 
   email: {
     smtpHost: optional("SMTP_HOST"),
@@ -30,11 +34,15 @@ export const env = {
     webhookSecret: optional("STRIPE_WEBHOOK_SECRET"),
     priceMember: optional("STRIPE_PRICE_MEMBER"),
     pricePremium: optional("STRIPE_PRICE_PREMIUM"),
+    apiBase: optional("STRIPE_API_BASE") ?? "https://api.stripe.com/v1",
   },
   mux: {
     tokenId: optional("MUX_TOKEN_ID"),
     tokenSecret: optional("MUX_TOKEN_SECRET"),
     webhookSecret: optional("MUX_WEBHOOK_SECRET"),
+    signingKeyId: optional("MUX_SIGNING_KEY_ID"),
+    /** Base64-encoded PEM, exactly as the Mux dashboard gives it. */
+    signingKey: optional("MUX_SIGNING_PRIVATE_KEY"),
   },
   sentryDsn: optional("SENTRY_DSN"),
 } as const;

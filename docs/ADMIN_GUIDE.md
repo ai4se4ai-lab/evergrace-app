@@ -12,10 +12,13 @@ endpoint, so the UI is never the control.
 
 | Tab | Route | Purpose |
 |---|---|---|
-| Reports & Impact | `/admin/reports` | KPIs, signups chart, filterable progress report, PDF export |
-| Videos | `/admin/videos` | Catalog, per-video editor, upload, skill levels, PDF export |
-| Members | `/admin/users` | Roster, filters, member detail, PDF export |
+| Reports & Impact | `/admin/reports` | KPIs, signups chart, filterable progress report, PDF and CSV |
+| Videos | `/admin/videos` | Catalog, per-video editor, upload, skill levels, PDF and CSV |
+| Members | `/admin/users` | Roster, filters, member detail and support, PDF and CSV |
 | Content | `/admin/content` | Journal posts, team, focus areas, instructors |
+| Announcements | `/admin/announcements` | Messages to members |
+| Staff | `/admin/staff` | Invite and remove colleagues |
+| Activity | `/admin/activity` | Who changed what; failed deliveries |
 | Settings | `/admin/settings` | Integration diagnostics, totals, docs index |
 
 ## Reports & Impact
@@ -25,9 +28,8 @@ cohort), new-members-per-month for the last 8 months, and the member progress
 report.
 
 Filters — name, class/track, plan, age range — are a plain GET form, so the view
-is a shareable URL. **Download PDF** opens `/admin/reports/print` with the same
-query string, so the export always contains exactly the rows on screen. Print
-sheets render on white and always carry the confidentiality footer.
+is a shareable URL. **PDF** and **CSV** download exactly the rows on screen; the PDF
+carries the confidentiality footer.
 
 ## Members
 
@@ -36,16 +38,17 @@ derived status. Clicking a name opens **member detail**: track and the four raw
 health answers, recent sessions with progress, subscriptions, saved videos, recent
 mood check-ins, and recent notifications.
 
-Member detail is **read-only** — v1 has no destructive member actions (spec
-§6.11). Health answers are personal data, so the panel carries the
-confidentiality notice; the roster and its PDF are the only export paths.
+Staff can **give a plan at no charge** and **suspend** or restore a member.
+Suspending signs them out at once and deletes nothing. A paid Stripe plan must be
+cancelled in Stripe. Only members can delete their account. Health answers are
+personal data, so the panel carries the confidentiality notice.
 
 ## Videos
 
 ### Catalog
 Every video with inline **access level** and **status** selects. Changing status
 to *Published* from anything else triggers the notification fan-out and the
-toast reports how many members were told. Titles link to the editor.
+message reports how many members were told. Titles link to the editor.
 
 ### Video editor — `/admin/videos/[videoId]`
 Three panels:
@@ -63,10 +66,12 @@ Three panels:
   clickable transcript.
 
 ### Upload — `/admin/videos/upload`
-With Mux configured: choose a file, the browser uploads straight to Mux, and the
-asset-ready webhook publishes the video. Without Mux: paste a source URL. Either
-way the row starts as *Processing* and a webhook publishes it, so the publish →
-notification path is identical. See [INTEGRATIONS.md](./INTEGRATIONS.md).
+Choose a file and its details, and whether to publish when it is ready or keep it
+as a draft. It shows *Processing* while it is checked and converted. A file that
+cannot be read becomes *Failed* with the reason; **Try again** repeats it.
+
+**Early access until** keeps a video for Premium members up to and including a day.
+**Tell followers about this change** sends a note with an edit; empty saves quietly.
 
 ### Skill levels — `/admin/videos/levels`
 Build the Level 0 → 2 ladder: create, edit, remove, assign videos, reorder.
@@ -96,6 +101,21 @@ reassign first. Duplicate names are refused.
 Same shape. **An instructor credited on videos cannot be deleted** — the column
 is nullable so it *would* succeed, but it would quietly strip the credit from
 published sessions, so the console makes it deliberate.
+
+## Announcements
+
+A title and message to everyone, one plan, or the followers of a focus area. It
+appears in the bell, and by email for members who chose that.
+
+## Staff
+
+Invite by email; the colleague sets their own password from the link. The last
+staff account cannot be removed. A forgotten password is reset from the sign-in page.
+
+## Activity
+
+Consequential staff actions with who and when. Deliveries that failed six times
+are listed on top, with **Try again**.
 
 ## Settings
 

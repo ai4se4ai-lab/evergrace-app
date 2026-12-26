@@ -18,9 +18,9 @@
   --accent: #2a6fb0;
   --accent-dark: #1f5a92;
   --accent-soft: #e6eef6;
-  --success: #3f7d5c;
+  --success: #2f6b4c;
   --success-soft: #e2efe8;
-  --warn: #9a7420;
+  --warn: #7a590f;
   --warn-soft: #faf0da;
   --notice-bg: #fbf3e8;
   --notice-line: #e8d3b0;
@@ -240,7 +240,7 @@ input[type="range"]::-moz-range-thumb {
 }
 
 /* ==========================================================================
-   Print — the PDF/print routes render on white with a confidentiality footer
+   Print — pages print on white, without the navigation
    ========================================================================== */
 
 @media print {
@@ -251,9 +251,5 @@ input[type="range"]::-moz-range-thumb {
   body {
     background: #fff;
     color: #000;
-  }
-
-  .print-sheet {
-    padding: 0;
   }
 }

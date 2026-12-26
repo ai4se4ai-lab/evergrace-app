@@ -1,14 +1,16 @@
 import "server-only";
 
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+import type { User } from "@prisma/client";
 import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
 
 import { prisma } from "./db";
+import { computeTrack, type HealthAnswers, type Plan, type Role, type Track } from "./domain";
 import { env } from "./env";
-import { magicLinkEmail, sendEmail } from "./mail";
-import type { Plan, Role, Track } from "./domain";
+import { magicLinkEmail, sendEmail, staffTokenEmail } from "./mail";
 import { SESSION_COOKIE } from "./session-cookie";
+import { safePath } from "./urls";
 
 export { SESSION_COOKIE };
 
@@ -24,7 +26,24 @@ export type Viewer = {
   track: Track | null;
   age: number | null;
   createdAt: Date;
+  timezone: string;
+  intensityClearedAt: Date | null;
 };
+
+function toViewer(user: User): Viewer {
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role as Role,
+    plan: user.plan as Plan,
+    track: user.track as Track | null,
+    age: user.age,
+    createdAt: user.createdAt,
+    timezone: user.timezone,
+    intensityClearedAt: user.intensityClearedAt,
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Session tokens
@@ -51,17 +70,9 @@ export async function getViewer(): Promise<Viewer | null> {
   });
   if (!session || session.expires < new Date()) return null;
 
-  const { user } = session;
-  return {
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    role: user.role as Role,
-    plan: user.plan as Plan,
-    track: (user.track as Track | null) ?? null,
-    age: user.age,
-    createdAt: user.createdAt,
-  };
+  // Suspending deletes sessions too; this covers one created at the same moment.
+  if (session.user.suspendedAt) return null;
+  return toViewer(session.user);
 }
 
 /** Throws when there is no signed-in member. Use inside member-only actions. */
@@ -96,7 +107,9 @@ export async function createSession(userId: string): Promise<void> {
   store.set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    // Follows the address the site is served from, so plain-http installs on a
+    // local network can still sign in.
+    secure: env.appUrl.startsWith("https://"),
     path: "/",
     expires,
   });
@@ -127,7 +140,13 @@ export type MagicLinkResult = {
   devUrl?: string;
 };
 
-export async function issueMagicLink(rawEmail: string): Promise<MagicLinkResult> {
+/** Sign-up details held until the address proves to be theirs (AUT-1). */
+export type PendingProfile = { name?: string; age?: number; answers: HealthAnswers };
+
+export async function issueMagicLink(
+  rawEmail: string,
+  options: { redirectTo?: string | null; pending?: PendingProfile } = {},
+): Promise<MagicLinkResult> {
   const email = normalizeEmail(rawEmail);
   const token = randomBytes(32).toString("hex");
 
@@ -136,50 +155,72 @@ export async function issueMagicLink(rawEmail: string): Promise<MagicLinkResult>
       tokenHash: hashToken(token),
       email,
       expires: new Date(Date.now() + MAGIC_LINK_MINUTES * 60_000),
+      redirectTo: safePath(options.redirectTo),
+      pending: options.pending,
     },
   });
 
   const url = `${env.appUrl}/api/auth/callback?token=${token}`;
   const { delivered } = await sendEmail(magicLinkEmail(email, url));
-
   return {
     delivered,
-    devUrl: process.env.NODE_ENV === "production" ? undefined : url,
+    devUrl: delivered || process.env.NODE_ENV === "production" ? undefined : url,
   };
 }
 
 /**
- * Consumes a magic-link token and signs the member in, creating the account on
- * first use. Returns null when the token is unknown, expired, or already used.
+ * Spends a sign-in link and signs the member in, creating the account on first
+ * use. Returns null when it is unknown, expired, already used, or the account is
+ * suspended.
  */
-export async function consumeMagicLink(token: string): Promise<Viewer | null> {
-  const record = await prisma.magicLinkToken.findUnique({
-    where: { tokenHash: hashToken(token) },
-  });
-  if (!record || record.usedAt || record.expires < new Date()) return null;
+export async function consumeMagicLink(
+  token: string,
+): Promise<{ viewer: Viewer; redirectTo: string | null } | null> {
+  const tokenHash = hashToken(token);
+  const now = new Date();
 
-  await prisma.magicLinkToken.update({
-    where: { id: record.id },
-    data: { usedAt: new Date() },
+  // One conditional update, so of two simultaneous clicks only one succeeds.
+  const { count } = await prisma.magicLinkToken.updateMany({
+    where: { tokenHash, usedAt: null, expires: { gt: now } },
+    data: { usedAt: now },
   });
+  if (count === 0) return null;
+  const record = await prisma.magicLinkToken.findUniqueOrThrow({ where: { tokenHash } });
 
   const user = await prisma.user.upsert({
     where: { email: record.email },
-    update: { lastActiveAt: new Date() },
+    update: { lastActiveAt: now },
     create: { email: record.email, role: "MEMBER", plan: "BASIC" },
   });
+  if (user.suspendedAt) return null;
+
+  const pending = record.pending as PendingProfile | null;
+  if (pending) {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { name: pending.name, age: pending.age },
+    });
+    await saveCheckIn(user.id, pending.answers);
+  }
 
   await createSession(user.id);
-  return {
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    role: user.role as Role,
-    plan: user.plan as Plan,
-    track: (user.track as Track | null) ?? null,
-    age: user.age,
-    createdAt: user.createdAt,
-  };
+  const fresh = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+  return { viewer: toViewer(fresh), redirectTo: record.redirectTo };
+}
+
+/** Stores the answers and the track they lead to. New answers void old clearance. */
+export async function saveCheckIn(userId: string, answers: HealthAnswers): Promise<Track> {
+  const track = computeTrack(answers);
+  const data = { ...answers, computedTrack: track, answeredAt: new Date() };
+  await prisma.$transaction([
+    prisma.healthCheckIn.upsert({
+      where: { userId },
+      update: data,
+      create: { userId, ...data },
+    }),
+    prisma.user.update({ where: { id: userId }, data: { track, intensityClearedAt: null } }),
+  ]);
+  return track;
 }
 
 // ---------------------------------------------------------------------------
@@ -202,7 +243,7 @@ export async function verifyAdminCredentials(
   return { ok: true, userId: user.id };
 }
 
-const DUMMY_HASH = "$2a$10$CwTycUXWue0Thq9StjUM0uJ8.CXbLxq0K0k7fnJ3sJqZ0m9K5A0nS";
+const DUMMY_HASH = bcrypt.hashSync("no account has this password", 10);
 
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, 10);
@@ -212,10 +253,75 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-/** Constant-time comparison for webhook/cron shared secrets. */
-export function secretsMatch(a: string, b: string): boolean {
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  if (bufA.length !== bufB.length) return false;
-  return timingSafeEqual(bufA, bufB);
+// ---------------------------------------------------------------------------
+// Staff invitations and password resets (AUT-4)
+// ---------------------------------------------------------------------------
+
+const STAFF_TOKEN_HOURS = { INVITE: 72, RESET: 1 } as const;
+
+export async function issueStaffToken(
+  purpose: keyof typeof STAFF_TOKEN_HOURS,
+  rawEmail: string,
+  name?: string,
+): Promise<MagicLinkResult> {
+  const email = normalizeEmail(rawEmail);
+  const token = randomBytes(32).toString("hex");
+  const hours = STAFF_TOKEN_HOURS[purpose];
+
+  // Only the newest link works.
+  await prisma.staffToken.deleteMany({ where: { email, usedAt: null } });
+  await prisma.staffToken.create({
+    data: {
+      tokenHash: hashToken(token),
+      email,
+      name,
+      purpose,
+      expires: new Date(Date.now() + hours * 3_600_000),
+    },
+  });
+
+  const url = `${env.appUrl}/admin/set-password?token=${token}`;
+  const { delivered } = await sendEmail(staffTokenEmail(email, url, purpose, hours));
+  return {
+    delivered,
+    devUrl: delivered || process.env.NODE_ENV === "production" ? undefined : url,
+  };
+}
+
+export async function findStaffToken(token: string) {
+  return prisma.staffToken.findFirst({
+    where: { tokenHash: hashToken(token), usedAt: null, expires: { gt: new Date() } },
+  });
+}
+
+/** Sets the password and signs in. Other sessions end, in case one was stolen. */
+export async function redeemStaffToken(token: string, password: string): Promise<boolean> {
+  const passwordHash = await hashPassword(password);
+  const userId = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.staffToken.updateMany({
+      where: { tokenHash: hashToken(token), usedAt: null, expires: { gt: new Date() } },
+      data: { usedAt: new Date() },
+    });
+    if (count === 0) return null;
+    const record = await tx.staffToken.findUniqueOrThrow({ where: { tokenHash: hashToken(token) } });
+
+    if (record.purpose === "RESET") {
+      // The account may have been removed since the link was sent.
+      const user = await tx.user.findFirst({ where: { email: record.email, role: "ADMIN" } });
+      if (!user) return null;
+      await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
+      await tx.session.deleteMany({ where: { userId: user.id } });
+      return user.id;
+    }
+    const user = await tx.user.upsert({
+      where: { email: record.email },
+      update: { role: "ADMIN", passwordHash, name: record.name ?? undefined, suspendedAt: null },
+      create: { email: record.email, role: "ADMIN", passwordHash, name: record.name },
+    });
+    await tx.session.deleteMany({ where: { userId: user.id } });
+    return user.id;
+  });
+  if (!userId) return false;
+  await createSession(userId);
+  return true;
 }

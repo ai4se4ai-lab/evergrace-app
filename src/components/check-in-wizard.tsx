@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import { createAccountFromCheckIn, submitHealthCheckIn } from "@/actions/onboarding";
 import { CheckIcon } from "@/components/icons";
@@ -25,6 +25,17 @@ export function CheckInWizard({ signedIn }: { signedIn: boolean }) {
   const [track, setTrack] = useState<Track | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  // Each step replaces the last, which can leave the new question above the
+  // window. Bring it into view, and move keyboard and screen readers to it.
+  const top = useRef<HTMLDivElement>(null);
+  const shown = useRef(step);
+  useEffect(() => {
+    if (shown.current === step) return;
+    shown.current = step;
+    top.current?.focus({ preventScroll: true });
+    top.current?.scrollIntoView({ block: "start" });
+  }, [step]);
 
   const totalSteps = healthQuestions.length + 1;
   const isWelcome = step === 0;
@@ -61,7 +72,7 @@ export function CheckInWizard({ signedIn }: { signedIn: boolean }) {
   }
 
   return (
-    <>
+    <div ref={top} tabIndex={-1} className="scroll-mt-28 outline-none">
       <div
         className="mb-3 h-3 overflow-hidden rounded-full bg-line"
         role="progressbar"
@@ -151,7 +162,7 @@ export function CheckInWizard({ signedIn }: { signedIn: boolean }) {
       {isResult && track ? (
         <ResultPanel track={track} signedIn={signedIn} />
       ) : null}
-    </>
+    </div>
   );
 }
 
@@ -167,7 +178,7 @@ function ResultPanel({ track, signedIn }: { track: Track; signedIn: boolean }) {
     startTransition(async () => {
       const result = await createAccountFromCheckIn(null, formData);
       if (!result.ok) {
-        setState({ error: result.message ?? result.fieldErrors?.email ?? "Please check your email address." });
+        setState({ error: result.fieldErrors?.email ?? result.fieldErrors?.age ?? result.message ?? "Please check your email address." });
         return;
       }
       setState({ message: result.message, devUrl: result.devUrl });
@@ -228,9 +239,9 @@ function ResultPanel({ track, signedIn }: { track: Track; signedIn: boolean }) {
               Create your free account to save this
             </h2>
             <p className="mx-auto mb-[22px] max-w-[46ch] text-center text-[1.15em] text-muted">
-              You’re all set! Sign up now and your personalized dashboard opens right away — with
-              your track, today’s session, and your streak. We’ll email you a magic link, so there’s
-              no password to remember.
+              You’re all set! Enter your email and we’ll send you a link. Open it and your
+              dashboard is ready, with your track and today’s session. There’s no password to
+              remember.
             </p>
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -260,7 +271,7 @@ function ResultPanel({ track, signedIn }: { track: Track; signedIn: boolean }) {
             </Field>
 
             <Button type="submit" size="hero" className="mt-4 w-full" disabled={pending}>
-              {pending ? "Creating your account…" : "Sign up & open my dashboard →"}
+              {pending ? "Sending…" : "Send my sign-in link →"}
             </Button>
             <p className="mt-3.5 text-center text-[0.98em] text-muted">
               Free forever. Your health answers stay private.

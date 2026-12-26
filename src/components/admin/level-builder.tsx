@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { deleteLevel, reorderLevels, saveLevel } from "@/actions/admin";
+import { ConfirmButton } from "@/components/admin/confirm-button";
+import { useDataRefresh } from "@/components/admin/use-data-refresh";
 import { PlayIcon, PlusIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
@@ -33,6 +35,7 @@ export function LevelBuilder({
   allVideos: VideoOption[];
 }) {
   const router = useRouter();
+  const refresh = useDataRefresh();
   const [editing, setEditing] = useState<Level | "new" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [, startTransition] = useTransition();
@@ -45,19 +48,6 @@ export function LevelBuilder({
 
     startTransition(async () => {
       await reorderLevels({ orderedIds: next.map((level) => level.id) });
-      router.refresh();
-    });
-  }
-
-  function remove(level: Level) {
-    setMessage(null);
-    startTransition(async () => {
-      const result = await deleteLevel(level.id);
-      setMessage(
-        result.ok
-          ? `Removed “${level.name}”. Its videos are still in the catalog, just unassigned.`
-          : (result.message ?? null),
-      );
       router.refresh();
     });
   }
@@ -99,7 +89,7 @@ export function LevelBuilder({
                 className="flex h-[66px] w-[66px] flex-none flex-col items-center justify-center rounded-[14px] bg-accent leading-none text-white"
                 aria-hidden
               >
-                <span className="text-[0.62em] font-bold tracking-[.08em] opacity-85">LEVEL</span>
+                <span className="text-[0.62em] font-bold tracking-[.08em]">LEVEL</span>
                 <span className="text-[1.7em] font-extrabold">{index}</span>
               </div>
 
@@ -154,9 +144,22 @@ export function LevelBuilder({
                 <Button variant="outline" size="sm" onClick={() => setEditing(level)}>
                   Edit
                 </Button>
-                <Button variant="danger" size="sm" onClick={() => remove(level)}>
-                  Remove
-                </Button>
+                <ConfirmButton
+                  label="Remove"
+                  confirmLabel="Remove"
+                  title={`Remove “${level.name}”?`}
+                  description="Its videos stay in the catalog without a level. Members following it stop being notified."
+                  onConfirm={async () => {
+                    const result = await deleteLevel(level.id);
+                    if (result.ok) {
+                      setMessage(
+                        `Removed “${level.name}”. Its videos are still in the catalog, just unassigned.`,
+                      );
+                      refresh();
+                    }
+                    return result;
+                  }}
+                />
               </div>
             </li>
           ))
@@ -232,7 +235,12 @@ function LevelDialog({
             Name the level, describe what it builds toward, then pick the videos that belong to it.
           </Dialog.Description>
 
-          <form action={submit}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              submit(new FormData(event.currentTarget));
+            }}
+          >
             <Field label="Level name" htmlFor="name">
               <Input
                 id="name"
@@ -290,6 +298,48 @@ function LevelDialog({
                 );
               })}
             </div>
+
+            {selected.length > 1 ? (
+              <>
+                <p className="mb-2 mt-5 font-semibold">Order members follow</p>
+                <ol className="m-0 flex list-none flex-col gap-2 p-0">
+                  {selected.map((id, index) => {
+                    const title = allVideos.find((video) => video.id === id)?.title ?? "";
+                    const swap = (by: -1 | 1) =>
+                      setSelected((current) => {
+                        const next = [...current];
+                        [next[index], next[index + by]] = [next[index + by], next[index]];
+                        return next;
+                      });
+                    return (
+                      <li key={id} className="flex items-center gap-2">
+                        <span className="flex-1">
+                          {index + 1}. {title}
+                        </span>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          aria-label={`Move ${title} earlier`}
+                          disabled={index === 0}
+                          onClick={() => swap(-1)}
+                        >
+                          ↑
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          aria-label={`Move ${title} later`}
+                          disabled={index === selected.length - 1}
+                          onClick={() => swap(1)}
+                        >
+                          ↓
+                        </Button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </>
+            ) : null}
 
             <p className="mt-2 text-[0.9em] text-muted">
               A video belongs to one level at a time — selecting it here moves it out of any other

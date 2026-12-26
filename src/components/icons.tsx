@@ -152,3 +152,29 @@ export function RewindIcon({ size = 20, className }: IconProps) {
     </svg>
   );
 }
+
+export function ForwardIcon({ size = 20, className }: IconProps) {
+  return (
+    <svg {...stroke(size, className)}>
+      <path d="M13 4l7 5-7 5V4z" />
+      <path d="M20 9h-9a7 7 0 100 14h4" />
+    </svg>
+  );
+}
+
+export function VolumeIcon({ size = 20, className, off = false }: IconProps & { off?: boolean }) {
+  return (
+    <svg {...stroke(size, className)}>
+      <path d="M4 9v6h4l5 4V5L8 9H4z" />
+      {off ? <path d="M17 9l5 6M22 9l-5 6" /> : <path d="M17 8a5 5 0 010 8" />}
+    </svg>
+  );
+}
+
+export function FullscreenIcon({ size = 20, className }: IconProps) {
+  return (
+    <svg {...stroke(size, className)}>
+      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+    </svg>
+  );
+}

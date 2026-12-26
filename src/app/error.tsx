@@ -12,7 +12,7 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    // Sentry (or any reporter) hooks in here — see docs/INTEGRATIONS.md.
+    // The server has already reported its own errors (src/instrumentation.ts).
     console.error(error);
   }, [error]);
 

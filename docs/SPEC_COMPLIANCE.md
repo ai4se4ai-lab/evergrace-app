@@ -12,19 +12,19 @@ substituted or missing, it is listed.
 | Tailwind + CSS variables | ✅ | Tokens wired through `tailwind.config.ts` |
 | shadcn/ui (Radix) | ⚠️ **Radix directly** | Same primitives and accessibility guarantees, hand-styled to the prototype. shadcn is a code generator over Radix; adding its CLI would have meant restyling generated components back to the prototype's look. |
 | PostgreSQL 15+ | ✅ | Implemented via Docker Compose (recommended) or local Postgres instance; see [DEPLOYMENT.md](./DEPLOYMENT.md). |
-| Prisma + Migrate | ✅ / ⚠️ | Prisma yes; `db push` so far, first migration to be generated before production |
+| Prisma + Migrate | ✅ | Migrations are the only schema source |
 | NextAuth (Auth.js) v5 | ⚠️ **Custom auth** | See below |
 | Resend | ⚠️ **SMTP adapter** | `src/lib/mail.ts` sends over SMTP via `nodemailer` instead of the Resend API; console fallback when unset |
-| Stripe | ✅ adapter | Checkout + portal + verified webhook; mock provider when unset |
-| Mux | ⚠️ partial | Direct upload + webhook implemented; playback uses `<video>`, not Mux Player |
-| Server Actions + TanStack Query | ✅ | Query used for bell polling |
+| Stripe | ✅ adapter | Checkout + portal + verified webhook; a local provider when unset. Not tried against a live account |
+| Mux | ✅ adapter | Direct upload, signed playback, webhook; `<video>` + hls.js, not Mux Player. Not tried against a live account |
+| Server Actions + TanStack Query | ✅ | Query used for the bell |
 | React Hook Form + Zod | ⚠️ | Zod everywhere, shared client/server. Forms use React 19 `useActionState` + Server Actions rather than RHF — fewer moving parts for forms this size. |
 | Recharts | ✅ | All three charts |
-| Vercel Blob / S3 | ❌ | Placeholder art; `photoUrl` / `thumbnailUrl` columns exist |
-| Inngest / Vercel Cron | ⚠️ | Fan-out inline behind one seam; cron route implemented |
-| Vitest / Playwright / testing-library | ⚠️ | Vitest 49 tests and Playwright 29 specs passing; no component tests |
-| Vercel | ✅ documented | |
-| Sentry + Analytics | ❌ | `SENTRY_DSN` read; `error.tsx` is the hook point |
+| Vercel Blob / S3 | ⚠️ **Local disk** | Uploads are kept in a Docker volume |
+| Inngest / Vercel Cron | ⚠️ **PostgreSQL outbox** | Durable, retried events and a worker in the app; no extra service |
+| Vitest / Playwright / testing-library | ✅ | See [TESTING.md](./TESTING.md) |
+| Vercel | ⚠️ **Docker** | Runs on one server with Compose; Vercel is untested |
+| Sentry + Analytics | ⚠️ | Server errors are reported; no browser errors, no analytics |
 
 ### Why custom auth instead of Auth.js v5
 
@@ -57,7 +57,7 @@ documented radius scale; reduced-motion fallbacks. See
 ## §4 Data model
 
 ✅ Every model present with the spec's fields and relations. Departures: string
-columns instead of native Postgres enums (can be promoted; see [DEPLOYMENT.md](./DEPLOYMENT.md)), and additive fields — `passwordHash`,
+columns instead of native Postgres enums, and additive fields — `passwordHash`,
 `preferences`, `Video.slug`/`summary`/`sourceUrl`/`publishedAt`,
 `Category.blurb`, `TeamMember.initials`, plus `Session` and `MagicLinkToken`
 (implied by `User.sessions` and the magic-link flow). Full table in
@@ -66,8 +66,7 @@ columns instead of native Postgres enums (can be promoted; see [DEPLOYMENT.md](.
 ## §5 Route map
 
 ✅ Every route implemented. `/api/auth/[...nextauth]` is `/api/auth/callback`,
-following from the auth decision. `/api/media/webhook` and
-`/api/cron/recompute-status` are additions. Auth boundaries enforced in
+following from the auth decision. Additions are listed in [API.md](./API.md). Auth boundaries enforced in
 middleware **and** re-checked server-side in every admin action.
 
 ## §6 Features
@@ -80,11 +79,11 @@ middleware **and** re-checked server-side in every admin action.
 | 6.4 | Dashboard: stats, both charts, suggested session, mood, plan card, subscriptions, New for you, My Library | ✅ All from live aggregates |
 | 6.5 | Follows across category/master/level, gated to Member+ | ✅ Enforced server-side too |
 | 6.6 | Plan modal, Checkout, portal for downgrade, webhook-only plan writes, locked-video banner | ✅ |
-| 6.7 | Query-string filters, full metadata before play, progress heartbeat, clickable transcript, syllabus, no playback URL when locked | ✅ Player is `<video>` / simulated clock, not Mux Player |
-| 6.8 | Publish fan-out with the prototype's reason strings, bell polling, mark-all-read, 🔒 on locked | ✅ Inline, idempotent |
-| 6.9 | KPIs, retention cohort, signups chart, derived status, query-string filters, PDF with confidentiality footer | ⚠️ PDF is a print route, not `@react-pdf` — see below |
+| 6.7 | Query-string filters, full metadata before play, progress heartbeat, clickable transcript, syllabus, no playback URL when locked | ✅ Real playback; `<video>`, not Mux Player |
+| 6.8 | Publish fan-out with the prototype's reason strings, bell polling, mark-all-read, 🔒 on locked | ✅ Live, durable, plus history and email |
+| 6.9 | KPIs, retention cohort, signups chart, derived status, query-string filters, PDF with confidentiality footer | ✅ PDF file (pdf-lib), plus CSV |
 | 6.10 | Inline access edit, direct upload, asset-ready webhook, level CRUD + reorder | ⚠️ Reorder is ↑/↓ buttons, not drag-and-drop — see below |
-| 6.11 | Roster with full columns, filters, export, no destructive actions | ✅ Plus a read-only member detail screen |
+| 6.11 | Roster with full columns, filters, export, no destructive actions | ✅ Plus member detail, free plans, suspension (reversible) |
 
 ### Admin surface beyond the spec
 
@@ -105,20 +104,6 @@ All follow the same rules as the spec'd screens: `requireAdmin()` in every
 action, confirmation on destructive actions, and refusal rather than cascade
 where a delete would silently change member-facing content.
 
-### PDF export
-
-The spec suggests `@react-pdf/renderer` or Puppeteer against a print route.
-`/admin/reports/print` and `/admin/users/print` are that print route: they are
-`requireAdmin`-guarded server-rendered sheets that take the same filter query
-string, render on white with the confidentiality footer, and open the browser's
-print dialog, where "Save as PDF" produces the file. Rows always match the
-filtered view because both read `getRoster(filter)`.
-
-Serving a `.pdf` byte stream means adding Puppeteer (a ~300MB Chromium download,
-awkward on serverless) or rebuilding the layout in `@react-pdf` primitives. The
-print route is the same output through the platform's own PDF engine. If a true
-attachment is needed later, point Puppeteer at these existing routes.
-
 ### Level reordering
 
 `@dnd-kit` drag-and-drop was replaced with explicit ↑/↓ buttons. For an
@@ -136,14 +121,12 @@ targets; full keyboard navigation with a visible `--accent` focus ring;
 reduced-motion honoured; colour never the only signal; AA/AAA contrast targets.
 Details and a verification checklist in [ACCESSIBILITY.md](./ACCESSIBILITY.md).
 
-Not yet: automated axe-core assertions.
+axe runs on every push; see [ACCESSIBILITY.md](./ACCESSIBILITY.md).
 
 ## §8 Build order
 
-Followed, with steps 1–10 complete: accessibility is implemented, manually
-verified, and partly covered by the passing Playwright suite (no axe-core yet).
-Step 11 is partial: empty states, scoped loading skeletons, error boundary, and
-`not-found` exist; Sentry and analytics do not.
+✅ All steps, except analytics. There are no loading skeletons, on purpose; see
+[ARCHITECTURE.md](./ARCHITECTURE.md#suspense-boundaries).
 
 ## §9 Environment variables
 
@@ -157,17 +140,15 @@ user-to-user messaging.
 
 ## Summary of every deviation
 
-| Deviation | Reason | Effort to close |
-|---|---|---|
-| PostgreSQL required | Already implemented | N/A — spec requirement met |
-| String columns instead of enums | Optional; can promote to native Postgres enums | Low — see [DEPLOYMENT.md](./DEPLOYMENT.md) |
-| Custom auth instead of Auth.js v5 | Auth.js Email provider needs credentials to work at all | Medium |
-| Radix directly instead of shadcn/ui | Same primitives; avoids restyling generated code | Low, cosmetic |
-| `useActionState` instead of React Hook Form | Simpler for forms this size; Zod still shared | Low |
-| `<video>` instead of Mux Player | No Mux credentials; keeps playback functional locally | Low — swap one element |
-| Print route instead of a PDF byte stream | Avoids Puppeteer on serverless; identical output | Medium |
-| ↑/↓ instead of drag-and-drop | Better for the target users | Low |
-| Inline fan-out instead of Inngest | Correct and fast at MVP scale; one seam to move it | Low |
-| No Blob storage | Placeholder art; columns ready | Medium |
-| Sentry not wired | Hook point in place | Low |
-| No component tests | Time; e2e covers the same behaviour end-to-end | Medium |
+| Deviation | Reason |
+|---|---|
+| String columns instead of enums | Values are checked by Zod on every write |
+| Custom auth instead of Auth.js v5 | Written before email was available locally; the same properties |
+| Radix directly instead of shadcn/ui | Same primitives, without restyling generated code |
+| `useActionState` instead of React Hook Form | Simpler for forms this size; Zod is still shared |
+| `<video>` and hls.js instead of Mux Player | The same player works with and without Mux |
+| PostgreSQL outbox instead of Inngest | Nothing extra to run or pay for |
+| Local disk instead of Blob storage | Same reason; use Mux for video with several servers |
+| ↑/↓ instead of drag-and-drop | Easier for the intended users |
+| No loading skeletons | They could leave pages stuck |
+| No analytics | Needs a choice of provider and a privacy review |

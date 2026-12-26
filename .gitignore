@@ -22,3 +22,6 @@ prisma/*.db-journal
 .DS_Store
 Thumbs.db
 .claude/*
+
+# Uploaded media in local mode
+/data/

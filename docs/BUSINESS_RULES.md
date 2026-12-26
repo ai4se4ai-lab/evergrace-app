@@ -1,9 +1,9 @@
 # Business rules
 
-Every rule below lives in [`src/lib/domain.ts`](../src/lib/domain.ts) and is
-covered by [`src/lib/domain.test.ts`](../src/lib/domain.test.ts) (35 tests). The
-spec names the prototype's `renderVals()` logic as the executable specification,
-so these are ports, not reinterpretations.
+The core rules are in [`src/lib/domain.ts`](../src/lib/domain.ts); access, billing and
+practice rules are in the files named below. All are unit tested. The spec names the
+prototype's `renderVals()` logic as the executable specification, so the core rules
+are ports, not reinterpretations.
 
 ## Access gating
 
@@ -25,9 +25,10 @@ canView(video, viewer) === planRank(viewer.plan) >= accessRank(video.access)
 - `requiredPlanFor(access)` gives the cheapest unlocking plan, which is what the
   upgrade modal names in its banner.
 
-**Enforcement vs. presentation.** `getVideoDetail` omits `sourceUrl` and
-`muxPlaybackId` when `canView` is false — that is the enforcement, and it is
-server-side. The lock icon and "🔒 Upgrade to watch" label are presentation.
+Two more policies apply after the plan ([`src/lib/access.ts`](../src/lib/access.ts)):
+
+- **Early access.** Until its date passes, only Premium may watch the video. It then opens to its normal plan by itself.
+- **Seated safety hold.** A Seated-track member cannot play a Moderate video until they confirm they have talked to their doctor. Retaking the check-in clears that.
 
 **What is never gated:** intensity, stance, focus, duration, master, level, and
 the access tier itself are shown on every card and detail page regardless of
@@ -61,8 +62,7 @@ behaviour:
 - *Any* joint pain, including "a little", is enough for `SUPPORTED`. `ACTIVE`
   requires every answer to be unrestricted.
 
-The `SEATED` result screen also shows the safety notice about high-intensity
-videos being locked, and advises talking to a doctor.
+The `SEATED` result screen explains the safety hold described above.
 
 Raw answers and the computed track are both persisted, so a future change to the
 rule can rescore existing members rather than being applied retroactively by
@@ -89,24 +89,16 @@ exported as constants (`AT_RISK_AFTER_DAYS`, `INACTIVE_AFTER_DAYS`,
 `AT_RISK_PROGRESS_THRESHOLD`) rather than inlined. On the seeded roster this
 yields 9 active / 2 at risk / 1 inactive, matching the prototype's fixture.
 
-## Progress
+## Practice and progress
 
-```ts
-percent = clamp(round(secondsWatched / durationSeconds * 100), 0, 100)
-```
-
-- Zero-duration videos return 0 rather than dividing by zero.
-- `recordProgress` takes `max(incoming, stored)`, so scrubbing back to the start
-  cannot erase real progress.
-- The player reports every ~10 seconds while playing, on pause, on end, and on
-  unmount.
+- Only time actually played counts. Seeking does not, and neither does time that could not have passed since the last report.
+- The resume position is stored apart from the time played, and progress never goes down.
+- Played time is added to a row per day in the member's own time zone.
 
 ## Streak
 
-Consecutive days with any recorded activity, counting back from today. If there
-is no activity today, the count starts at yesterday — an evening practitioner
-should not lose their streak to the clock. Multiple sessions in one day count
-once. A gap of a full day breaks it.
+Consecutive days with practice, counting back from today, or from yesterday when
+there is none yet today. Rules: [`src/lib/practice.ts`](../src/lib/practice.ts).
 
 ## Notification reasons
 
@@ -122,11 +114,16 @@ A member who follows several matching axes receives **one** notification, with
 the most specific reason (master > level > category). A notification is locked —
 showing "🔒 Upgrade to watch" — exactly when `!canView(video, user)`.
 
+Followers also hear when a published video opens to a lower plan, and when staff
+write a note with an edit. Republishing a video does not announce it again.
+
 ## Plan changes
 
-`User.plan` is written in exactly one function, `applyPlanChange`, called only
-from the Stripe webhook (`checkout.session.completed`,
-`customer.subscription.updated`, `customer.subscription.deleted`) or, when
-Stripe is not configured, from the local confirm route. Nothing on the client can
-change a plan. Choosing a lower plan is treated as a downgrade and routed to the
-billing portal rather than Checkout.
+- **Upgrade:** applies when payment is confirmed. Opens a 30-day period and records an invoice.
+- **Downgrade or cancel:** takes effect when the period ends; the member can undo it before then.
+- **Renewal:** applied once, by the worker or by Stripe.
+- **Late payment:** keeps access while Stripe retries. `unpaid` or `canceled` returns to Basic.
+- **Given by staff:** has no end date, and is refused over a live Stripe subscription.
+
+Without Stripe every plan is free, and the site says so. Rules:
+[`src/lib/billing/rules.ts`](../src/lib/billing/rules.ts).

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 import { setVideoAccess, setVideoStatus } from "@/actions/admin";
 import { VideoStatusBadge } from "@/components/ui/badge";
@@ -11,7 +11,7 @@ import {
   ACCESS_LABEL,
   ACCESS_LEVELS,
   STATUS_LABEL,
-  VIDEO_STATUSES,
+  EDITABLE_STATUSES,
   type AccessLevel,
   type VideoStatus,
 } from "@/lib/domain";
@@ -25,6 +25,7 @@ type Row = {
   durationLabel: string;
   access: AccessLevel;
   status: VideoStatus;
+  mediaError: string | null;
 };
 
 const th =
@@ -42,12 +43,20 @@ export function CatalogTable({ rows }: { rows: Row[] }) {
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
+  // Processing finishes in the background, so look again while any is running.
+  const processing = rows.some((row) => row.status === "PROCESSING");
+  useEffect(() => {
+    if (!processing) return undefined;
+    const timer = setInterval(() => router.refresh(), 5_000);
+    return () => clearInterval(timer);
+  }, [processing, router]);
+
   function changeAccess(videoId: string, access: AccessLevel) {
     setPendingId(videoId);
     startTransition(async () => {
       const result = await setVideoAccess({ videoId, access });
       setPendingId(null);
-      setMessage(result.ok ? `Access level updated to ${ACCESS_LABEL[access]}.` : (result.message ?? null));
+      setMessage(result.message ?? null);
       router.refresh();
     });
   }
@@ -146,6 +155,12 @@ export function CatalogTable({ rows }: { rows: Row[] }) {
                   <td className={td}>
                     <div className="flex items-center gap-2.5">
                       <VideoStatusBadge status={row.status} />
+                      {row.status === "PROCESSING" || row.status === "FAILED" ? (
+                        <span className="text-[0.92em] text-muted">
+                          {row.status === "FAILED" ? (row.mediaError ?? "Open it to try again.") : null}
+                        </span>
+                      ) : (
+                        <>
                       <label className="sr-only" htmlFor={`status-${row.id}`}>
                         Status for {row.title}
                       </label>
@@ -158,12 +173,14 @@ export function CatalogTable({ rows }: { rows: Row[] }) {
                         }
                         className="w-auto min-w-[140px] py-2"
                       >
-                        {VIDEO_STATUSES.map((status) => (
+                        {EDITABLE_STATUSES.map((status) => (
                           <option key={status} value={status}>
                             {STATUS_LABEL[status]}
                           </option>
                         ))}
                       </Select>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>

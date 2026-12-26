@@ -1,0 +1,19 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    # New releases can be malicious or broken: let others find out first.
+    cooldown: { default-days: 7 }
+    groups:
+      minor-and-patch: { update-types: [minor, patch] }
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/start-stack"]
+    schedule: { interval: weekly }
+    # New releases can be malicious or broken: let others find out first.
+    cooldown: { default-days: 7 }
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly }
+    # New releases can be malicious or broken: let others find out first.
+    cooldown: { default-days: 7 }
