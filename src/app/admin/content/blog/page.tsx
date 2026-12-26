@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 
 import { BlogManager } from "@/components/admin/blog-manager";
 import { Card } from "@/components/ui/card";
-import { requireAdmin } from "@/lib/auth";
+import { requireStaffPage } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
 export const metadata: Metadata = { title: "Journal posts" };
 
 export default async function AdminBlogPage() {
-  await requireAdmin();
+  await requireStaffPage();
 
   const [posts, categories] = await Promise.all([
     prisma.blogPost.findMany({ orderBy: { publishedAt: "desc" } }),

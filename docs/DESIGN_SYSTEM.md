@@ -56,6 +56,7 @@ then kept live by a `matchMedia` listener in `PreferencesProvider`.
 
 - **Display / UI:** Baloo 2 (500–800) — headings, buttons, chart labels.
 - **Body:** Public Sans (400–700 + italic 400) — paragraphs, tables.
+- Both are served by the app itself (`@fontsource-variable`), not by Google.
 - Loaded from Google Fonts with `preconnect`, matching the prototype, with
   system fallbacks so the layout survives an offline load.
 

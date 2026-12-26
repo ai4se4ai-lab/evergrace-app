@@ -101,8 +101,11 @@ Three independent checks, deliberately:
    rendering a signed-out shell. It imports `SESSION_COOKIE` from
    `src/lib/session-cookie.ts` rather than `lib/auth`, because the Edge runtime
    cannot bundle `node:crypto`.
-2. **Page level** — `src/app/admin/layout.tsx` re-reads the session and redirects
-   non-admins. Member pages call `getViewer()` and redirect.
+2. **Page level** — every page under `/admin` starts with `requireStaffPage()`,
+   which redirects non-admins. A check in the layout alone is not enough: Next.js
+   leaves the layout out when moving between pages, and the request decides that.
+   `admin-pages.test.ts` fails if a page forgets. Member pages call
+   `getViewer()` and redirect.
 3. **Action level** — every admin action calls `requireAdmin()`; every member
    action calls `requireViewer()`. This is the check that actually matters: a
    Server Action is a public endpoint, so the client is never trusted.

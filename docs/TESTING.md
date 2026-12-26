@@ -8,7 +8,7 @@
 | Database | `npm run test:db` | PostgreSQL | Migrations match the schema, old databases upgrade, seed is repeatable |
 | Integration | `npm run test:integration` | PostgreSQL, ffmpeg | Every action and route against a real database |
 | Smoke | `npm run test:smoke` | running stack | Every public page, health, video bytes, headers |
-| End to end | `npm run test:e2e` | running stack, Chrome | Member and staff journeys, axe accessibility checks |
+| End to end | `npm run test:e2e` | running stack, Chrome | Member and staff journeys, every plan against every video and page, axe accessibility checks |
 
 `npm test` runs unit and component tests. Requirement ids in test names (`BIL-2`)
 come from the [implementation plan](./specs/IMPLEMENTATION_PLAN.md), whose
@@ -55,7 +55,7 @@ against separate stacks (`docker compose -p name`, with other ports).
 ```
 lint+types+audit ─┐
 unit+component   ─┤
-database         ─┼─▶ smoke ─▶ end to end (3 parallel groups) ─▶ publish
+database         ─┼─▶ smoke ─▶ end to end (4 parallel groups) ─▶ publish
 integration      ─┤                                       main and v* tags only
 image build      ─┘
 ```

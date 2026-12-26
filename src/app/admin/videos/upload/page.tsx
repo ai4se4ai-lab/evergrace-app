@@ -3,13 +3,13 @@ import Link from "next/link";
 
 import { UploadForm } from "@/components/admin/upload-form";
 import { Card } from "@/components/ui/card";
-import { requireAdmin } from "@/lib/auth";
+import { requireStaffPage } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
 export const metadata: Metadata = { title: "Upload a video" };
 
 export default async function UploadPage() {
-  await requireAdmin();
+  await requireStaffPage();
 
   const [categories, masters, levels] = await Promise.all([
     prisma.category.findMany({ orderBy: { name: "asc" } }),

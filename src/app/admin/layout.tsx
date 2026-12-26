@@ -1,18 +1,14 @@
-import { redirect } from "next/navigation";
-
 import { signOut } from "@/actions/auth";
 import { AdminTabs } from "@/components/admin/admin-tabs";
 import { Button } from "@/components/ui/button";
-import { getViewer } from "@/lib/auth";
+import { requireStaffPage } from "@/lib/auth";
 
 /**
- * Admin shell. The role is re-checked here (not only in middleware) and again in
- * every admin Server Action — spec §5.
+ * Admin shell. The role is checked here (not only in middleware), again in every
+ * page, and again in every admin Server Action — spec §5.
  */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const viewer = await getViewer();
-  if (!viewer) redirect("/admin/login");
-  if (viewer.role !== "ADMIN") redirect("/dashboard");
+  await requireStaffPage();
 
   return (
     <main className="mx-auto max-w-[1280px] px-7 pb-20 pt-8 print:max-w-none print:p-0">

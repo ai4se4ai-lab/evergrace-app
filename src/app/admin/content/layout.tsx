@@ -1,5 +1,5 @@
 import { ContentSubTabs } from "@/components/admin/content-sub-tabs";
-import { requireAdmin } from "@/lib/auth";
+import { requireStaffPage } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
 export default async function AdminContentLayout({
@@ -7,7 +7,7 @@ export default async function AdminContentLayout({
 }: {
   children: React.ReactNode;
 }) {
-  await requireAdmin();
+  await requireStaffPage();
 
   const [blog, team, categories, masters] = await Promise.all([
     prisma.blogPost.count(),

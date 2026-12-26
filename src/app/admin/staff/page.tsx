@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 
 import { StaffManager } from "@/components/admin/staff-manager";
 import { Card } from "@/components/ui/card";
-import { requireAdmin } from "@/lib/auth";
+import { requireStaffPage } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
 export const metadata: Metadata = { title: "Staff" };
 
 export default async function StaffPage() {
-  const viewer = await requireAdmin();
+  const viewer = await requireStaffPage();
   const [staff, invites] = await Promise.all([
     prisma.user.findMany({
       where: { role: "ADMIN" },

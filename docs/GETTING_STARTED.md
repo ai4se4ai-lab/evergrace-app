@@ -38,12 +38,18 @@ With `SMTP_HOST` empty the sign-in link is shown on the page and in the terminal
 | Who | How |
 |---|---|
 | **Staff** | `/admin/login` with `admin@evergrace.example` / `EverGrace!Admin1` |
-| **Premium member** (Margaret) | `/login` with `margaret-ellison@example.com` |
-| **Basic member** (Frank) | `/login` with `frank-alvarez@example.com` |
+| **Basic member** | `/login` with `basic@evergrace.example` |
+| **Member** | `/login` with `member@evergrace.example` |
+| **Premium member** | `/login` with `premium@evergrace.example` |
+| **Seated track** (Margaret, Premium, with a longer history) | `/login` with `margaret-ellison@example.com` |
 | **New member** | `/onboarding`, any email address |
 
-Members have no password; they use a link sent by email. Frank and Margaret side
-by side show what each plan opens.
+Members have no password: ask for a link at `/login`, then open it from the
+mailbox (http://localhost:8025 with Docker, or shown on the page without SMTP).
+
+A database made before these accounts existed gets them from `npm run db:seed`,
+or `SEED=always docker compose up`. Running it again changes nobody's plan. Set
+`SEED_DEMO_MEMBERS=false` to leave out every member account, as on a real site.
 
 ## A short tour
 

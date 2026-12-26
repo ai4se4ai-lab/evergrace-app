@@ -29,8 +29,8 @@
   /* Image placeholder hatching used wherever photography will go. */
   --ph: repeating-linear-gradient(45deg, #e7ded0, #e7ded0 14px, #ded4c4 14px, #ded4c4 28px);
 
-  --font-display: "Baloo 2";
-  --font-body: "Public Sans";
+  --font-display: "Baloo 2 Variable";
+  --font-body: "Public Sans Variable";
 
   --chart-1: #2a6fb0;
   --chart-2: #3f7d5c;
@@ -108,12 +108,12 @@ body {
   min-height: 100vh;
   background: var(--bg);
   color: var(--fg);
-  font-family: var(--font-body), "Public Sans", system-ui, sans-serif;
+  font-family: var(--font-body), "Public Sans Variable", system-ui, sans-serif;
   line-height: 1.5;
 }
 
 h1, h2, h3, h4, .font-display {
-  font-family: var(--font-display), "Baloo 2", var(--font-body), sans-serif;
+  font-family: var(--font-display), "Baloo 2 Variable", var(--font-body), sans-serif;
   font-weight: 700;
 }
 

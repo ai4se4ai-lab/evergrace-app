@@ -30,8 +30,8 @@ const config: Config = {
         },
       },
       fontFamily: {
-        display: ["var(--font-display)", "Baloo 2", "Public Sans", "sans-serif"],
-        body: ["var(--font-body)", "Public Sans", "system-ui", "sans-serif"],
+        display: ["var(--font-display)", "Baloo 2 Variable", "Public Sans Variable", "sans-serif"],
+        body: ["var(--font-body)", "Public Sans Variable", "system-ui", "sans-serif"],
       },
       borderRadius: {
         control: "10px",

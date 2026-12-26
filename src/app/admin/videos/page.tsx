@@ -7,12 +7,14 @@ import { VideoSubTabs } from "@/components/admin/video-sub-tabs";
 import { PlusIcon } from "@/components/icons";
 import { buttonClass } from "@/components/ui/button";
 import { Card, SectionHeading } from "@/components/ui/card";
+import { requireStaffPage } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getAdminCatalog } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "Videos" };
 
 export default async function AdminVideosPage() {
+  await requireStaffPage();
   const [rows, levelCount] = await Promise.all([getAdminCatalog(), prisma.level.count()]);
 
   return (

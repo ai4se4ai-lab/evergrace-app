@@ -91,3 +91,16 @@ it("gives a video without a file no controls that do nothing", () => {
   expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
   expect(screen.getByText(/isn’t ready to watch yet/)).toBeTruthy();
 });
+
+it.each([
+  ["is missing, as on an iPhone", undefined],
+  ["is refused", () => Promise.reject(new TypeError("Not allowed"))],
+])("fills the screen with the video itself where the usual way %s", async (_why, request) => {
+  const element = setup();
+  const enter = vi.fn();
+  Object.assign(element, { webkitEnterFullscreen: enter });
+  Object.defineProperty(HTMLElement.prototype, "requestFullscreen", { value: request, configurable: true });
+  fireEvent.click(screen.getByRole("button", { name: "Full screen" }));
+  await vi.waitFor(() => expect(enter).toHaveBeenCalledOnce());
+  Reflect.deleteProperty(HTMLElement.prototype, "requestFullscreen");
+});

@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 
 import { TeamManager } from "@/components/admin/team-manager";
 import { Card } from "@/components/ui/card";
-import { requireAdmin } from "@/lib/auth";
+import { requireStaffPage } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
 export const metadata: Metadata = { title: "Team" };
 
 export default async function AdminTeamPage() {
-  await requireAdmin();
+  await requireStaffPage();
 
   const team = await prisma.teamMember.findMany({ orderBy: { order: "asc" } });
 

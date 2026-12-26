@@ -18,6 +18,9 @@ import type { Playback } from "@/lib/media";
 import type { VideoDetail } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
+/** Safari on iPhone has this in place of the standard call. */
+type IosVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+
 const SPEEDS = [0.75, 1, 1.25, 1.5];
 const control = "bg-[#3a342d] text-white hover:bg-[#4a443c]";
 
@@ -82,9 +85,17 @@ function Player({
     }
   }
 
-  function toggleFullscreen() {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void stage.current?.requestFullscreen?.();
+  async function toggleFullscreen() {
+    if (document.fullscreenElement) return void document.exitFullscreen();
+    try {
+      await stage.current!.requestFullscreen();
+    } catch {
+      // An iPhone only lets the video itself fill the screen, with its own controls,
+      // and refuses until it has loaded. Then the button can simply be pressed again.
+      try {
+        (media.current as IosVideo | null)?.webkitEnterFullscreen?.();
+      } catch {}
+    }
   }
 
   const activeLine = video.transcript.filter((line) => line.startSeconds <= currentTime).at(-1);

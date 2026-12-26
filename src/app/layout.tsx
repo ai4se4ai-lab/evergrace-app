@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
-import Script from "next/script";
 
+import "@fontsource-variable/baloo-2/index.css";
+import "@fontsource-variable/public-sans/index.css";
+import "@fontsource-variable/public-sans/wght-italic.css";
 import "./globals.css";
 
-import { AppProviders } from "@/components/app-providers";
+import { AppProviders, Slot } from "@/components/app-providers";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { getViewer } from "@/lib/auth";
@@ -28,7 +30,9 @@ export const viewport: Viewport = {
 /**
  * Resolves `theme: "auto"` before first paint so an auto-mode visitor never
  * sees a flash of the wrong palette. This is a fixed string literal with no
- * interpolation — nothing user-supplied reaches it.
+ * interpolation — nothing user-supplied reaches it. It is a plain script, not
+ * next/script: that one runs after the first paint, and adds to the page while
+ * React is taking it over.
  */
 const themeScript = `(function(){try{var r=document.documentElement;if(r.getAttribute("data-theme-pref")!=="auto")return;var d=window.matchMedia("(prefers-color-scheme: dark)").matches;r.setAttribute("data-theme",d?"dark":"light");}catch(e){}})();`;
 
@@ -60,17 +64,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       suppressHydrationWarning
     >
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        {/* The App Router's root layout covers every page; the rule is about the old router. */}
-        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Baloo+2:wght@500;600;700;800&display=swap"
-        />
-        <Script id="evergrace-theme" strategy="beforeInteractive">
-          {themeScript}
-        </Script>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
         <AppProviders preferences={preferences} viewer={viewer}>
@@ -81,7 +75,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             Skip to main content
           </a>
           <SiteHeader viewer={viewer} />
-          <div id="main">{children}</div>
+          <div id="main">
+            <Slot>{children}</Slot>
+          </div>
           <SiteFooter />
         </AppProviders>
       </body>

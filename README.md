@@ -29,8 +29,10 @@ playable videos. No `.env` and no accounts are needed.
 | Who | How |
 |---|---|
 | **Staff** | `/admin/login` with `admin@evergrace.example` / `EverGrace!Admin1` |
-| **Premium member** (Margaret) | `/login` with `margaret-ellison@example.com` |
-| **Basic member** (Frank) | `/login` with `frank-alvarez@example.com` |
+| **Basic member** | `/login` with `basic@evergrace.example` |
+| **Member** | `/login` with `member@evergrace.example` |
+| **Premium member** | `/login` with `premium@evergrace.example` |
+| **Seated track** (Margaret, Premium, with a longer history) | `/login` with `margaret-ellison@example.com` |
 | **New member** | `/onboarding`, any email address |
 
 To develop with Node, or to put it on a server, see

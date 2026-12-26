@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 
 import { MasterManager } from "@/components/admin/category-manager";
 import { Card } from "@/components/ui/card";
-import { requireAdmin } from "@/lib/auth";
+import { requireStaffPage } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
 export const metadata: Metadata = { title: "Instructors" };
 
 export default async function AdminMastersPage() {
-  await requireAdmin();
+  await requireStaffPage();
 
   const masters = await prisma.master.findMany({
     orderBy: { name: "asc" },

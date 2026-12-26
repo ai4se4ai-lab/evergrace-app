@@ -30,10 +30,23 @@ it("fills the site, and running it again keeps what people changed", async () =>
   // Every paid member has the subscription their plan comes from.
   expect(await prisma.user.count({ where: { role: "MEMBER", plan: { not: "BASIC" }, subscription: null } })).toBe(0);
 
+  // A test account for each plan, so every level can be tried.
+  const testers = await prisma.user.findMany({
+    where: { email: { endsWith: "@evergrace.example" }, role: "MEMBER" }, orderBy: { email: "asc" }, select: { email: true, plan: true, track: true },
+  });
+  expect(testers).toEqual(["BASIC", "MEMBER", "PREMIUM"].map((plan) => ({
+    email: `${plan.toLowerCase()}@evergrace.example`, plan, track: "ACTIVE",
+  })));
+
+  // Someone upgrades the Basic account; the next seed must not undo half of that.
+  await prisma.user.update({ where: { email: "basic@evergrace.example" }, data: { plan: "MEMBER" } });
+
   const passwordHash = await bcrypt.hash("changed-since", 4);
   await prisma.user.updateMany({ where: { role: "ADMIN" }, data: { passwordHash } });
   seed();
-  expect(await counts()).toEqual(before);
+  expect(await counts()).toEqual({ ...before, invoices: before.invoices + 1 });
+  expect(await prisma.user.findUnique({ where: { email: "basic@evergrace.example" }, include: { subscription: true } }))
+    .toMatchObject({ plan: "MEMBER", subscription: { plan: "MEMBER" } });
   expect(await prisma.user.findFirst({ where: { role: "ADMIN" } })).toMatchObject({ passwordHash });
 }, 120_000);
 

@@ -96,7 +96,10 @@ test("the player's controls all do what they say", async ({ page }) => {
   await expect(time(page)).toHaveText("0:00");
 
   await page.getByRole("button", { name: "Full screen" }).click();
-  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  // iPhones do it another way, which only a real one can show; see player.test.tsx.
+  if (await page.evaluate(() => document.fullscreenEnabled)) {
+    await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  }
 });
 
 test("lessons can be unticked, and ticks belong to one member", async ({ page, browser }) => {
@@ -123,6 +126,7 @@ test("masters and levels can be followed and unfollowed", async ({ page }) => {
       const done = saved(page);
       await chip.click();
       await done;
+      await page.waitForLoadState("networkidle"); // The page refreshes itself after saving.
       await page.reload();
       await expect(chip).toHaveAttribute("aria-pressed", pressed);
     }
@@ -162,7 +166,8 @@ test("signing out closes the account, even with the back button", async ({ page 
   await expect(page.getByRole("link", { name: "Log in" }).first()).toBeVisible();
   await page.goBack();
   await page.waitForLoadState();
-  await page.goto("/account");
+  // The page may already be on its way to the sign-in page, which cancels this.
+  await page.goto("/account").catch(() => {});
   await expect(page).toHaveURL(/\/login/);
 });
 
@@ -206,6 +211,7 @@ test("details that make no sense are refused with a reason", async ({ page }) =>
   await age.fill("7");
   await page.getByRole("button", { name: "Save my details" }).click();
   expect(await age.evaluate((input: HTMLInputElement) => input.validity.valid)).toBe(false);
+  await page.reload(); // Clears the browser's own message, which can cover what is below.
   await page.getByText("Delete my account", { exact: true }).click();
   await page.locator("details").getByRole("textbox").fill(newEmail());
   await expect(page.locator("details").getByRole("button")).toBeDisabled();

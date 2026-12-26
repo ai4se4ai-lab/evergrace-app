@@ -16,28 +16,23 @@ export async function GET(request: NextRequest) {
   if (!viewer) return new Response(null, { status: 401 });
 
   const encoder = new TextEncoder();
+  // Leaving shows up as a cancelled stream, an aborted request, or both.
+  let end = () => {};
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
-      let open = true;
-      const send = (text: string) => {
-        if (open) controller.enqueue(encoder.encode(text));
-      };
+      const send = (text: string) => controller.enqueue(encoder.encode(text));
       const stop = onMemberUpdate(viewer.id, () => send("event: update\ndata: {}\n\n"));
       // Proxies drop connections that stay silent.
       const keepalive = setInterval(() => send(": keepalive\n\n"), KEEPALIVE_MS);
       send("retry: 5000\n\n");
 
-      request.signal.addEventListener("abort", () => {
-        open = false;
+      end = () => {
         clearInterval(keepalive);
         stop();
-        try {
-          controller.close();
-        } catch {
-          // Already closed by the browser going away.
-        }
-      });
+      };
+      request.signal.addEventListener("abort", () => end());
     },
+    cancel: () => end(),
   });
   return new Response(stream, {
     headers: {

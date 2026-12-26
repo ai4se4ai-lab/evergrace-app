@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Card } from "@/components/ui/card";
-import { requireAdmin } from "@/lib/auth";
+import { requireStaffPage } from "@/lib/auth";
 import { billing } from "@/lib/billing";
 import { prisma } from "@/lib/db";
 import { emailConfigured, env, isProduction, muxConfigured, stripeConfigured } from "@/lib/env";
@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Settings" };
  * members getting emails?" has an answer someone can read.
  */
 export default async function AdminSettingsPage() {
-  const viewer = await requireAdmin();
+  const viewer = await requireStaffPage();
 
   const [videos, published, members, admins, notifications, follows, sessions, tokens] =
     await Promise.all([

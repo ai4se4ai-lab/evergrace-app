@@ -4,6 +4,7 @@ import { ExportLinks } from "@/components/admin/export-links";
 import { RosterFilters } from "@/components/admin/roster-filters";
 import { RosterTable } from "@/components/admin/roster-table";
 import { Card, SectionHeading } from "@/components/ui/card";
+import { requireStaffPage } from "@/lib/auth";
 import { getRoster } from "@/lib/queries";
 import { filterQuery } from "@/lib/roster";
 import { stripEmpty } from "@/lib/search-params";
@@ -16,6 +17,7 @@ export default async function AdminUsersPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
+  await requireStaffPage();
   const raw = await searchParams;
   // A mistyped address shows everyone rather than an error.
   const filter = rosterFilterSchema.safeParse(stripEmpty(raw)).data ?? {};

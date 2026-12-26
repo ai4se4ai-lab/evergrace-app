@@ -3,6 +3,7 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import type { User } from "@prisma/client";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 
 import { prisma } from "./db";
@@ -89,6 +90,18 @@ export async function requireViewer(): Promise<Viewer> {
 export async function requireAdmin(): Promise<Viewer> {
   const viewer = await requireViewer();
   if (viewer.role !== "ADMIN") throw new AuthError("Administrator access required.");
+  return viewer;
+}
+
+/**
+ * First line of every page under /admin; sends anyone else away. The layout's
+ * check is not enough: Next.js leaves layouts out when moving between pages, and
+ * whoever makes the request decides whether it is asked to.
+ */
+export async function requireStaffPage(): Promise<Viewer> {
+  const viewer = await getViewer();
+  if (!viewer) redirect("/admin/login");
+  if (viewer.role !== "ADMIN") redirect("/dashboard");
   return viewer;
 }
 

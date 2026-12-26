@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 
 import { CategoryManager } from "@/components/admin/category-manager";
 import { Card } from "@/components/ui/card";
-import { requireAdmin } from "@/lib/auth";
+import { requireStaffPage } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
 export const metadata: Metadata = { title: "Focus areas" };
 
 export default async function AdminCategoriesPage() {
-  await requireAdmin();
+  await requireStaffPage();
 
   const categories = await prisma.category.findMany({
     orderBy: { name: "asc" },

@@ -4,7 +4,7 @@ Every screen staff can reach, what it does, and the rules it enforces. Sign in a
 `/admin/login` (seeded: `admin@evergrace.example` / `EverGrace!Admin1`).
 
 Authorization is checked three times: middleware redirects sessionless requests,
-`app/admin/layout.tsx` re-reads the session and rejects non-admins, and **every
+every page calls `requireStaffPage()`, which sends non-admins away, and **every
 admin Server Action calls `requireAdmin()`** — a Server Action is a public
 endpoint, so the UI is never the control.
 

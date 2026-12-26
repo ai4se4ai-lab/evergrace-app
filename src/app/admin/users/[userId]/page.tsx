@@ -6,7 +6,7 @@ import { MemberActions } from "@/components/admin/member-actions";
 import { MemberStatusBadge, PlanBadge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { site } from "@/content/site";
-import { requireAdmin } from "@/lib/auth";
+import { requireStaffPage } from "@/lib/auth";
 import { lastActiveLabel, MOOD_LABEL, PLAN_LABEL, TRACK_DESCRIPTION, TRACK_LABEL } from "@/lib/domain";
 import { getMemberDetail, type MemberDetail } from "@/lib/queries";
 
@@ -38,7 +38,7 @@ const QUESTION_LABEL: Record<string, string> = {
  * be undone. Deleting an account stays with the member (spec §6.11).
  */
 export default async function AdminMemberDetailPage({ params }: Params) {
-  await requireAdmin();
+  await requireStaffPage();
 
   const { userId } = await params;
   const member = await getMemberDetail(userId);

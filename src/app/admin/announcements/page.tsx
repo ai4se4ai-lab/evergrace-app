@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 
 import { AnnouncementForm } from "@/components/admin/announcement-form";
 import { Card } from "@/components/ui/card";
-import { requireAdmin } from "@/lib/auth";
+import { requireStaffPage } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { relativeTime } from "@/lib/domain";
 
 export const metadata: Metadata = { title: "Announcements" };
 
 export default async function AnnouncementsPage() {
-  await requireAdmin();
+  await requireStaffPage();
   const [categories, sent] = await Promise.all([
     prisma.category.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.announcement.findMany({ orderBy: { createdAt: "desc" }, take: 20 }),

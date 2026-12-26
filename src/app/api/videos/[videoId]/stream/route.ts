@@ -1,5 +1,5 @@
 import { createReadStream } from "node:fs";
-import { Readable } from "node:stream";
+import { ReadableStream } from "node:stream/web";
 import { type NextRequest } from "next/server";
 
 import { getViewer } from "@/lib/auth";
@@ -34,9 +34,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
   const { start, end } = range ?? { start: 0, end: size - 1 };
   const file = createReadStream(mediaPath("videos", video.mediaKey), { start, end });
-  request.signal.addEventListener("abort", () => file.destroy());
-
-  return new Response(Readable.toWeb(file) as ReadableStream<Uint8Array>, {
+  // Closes the file itself when the browser leaves part-way. Readable.toWeb with
+  // an abort listener can close the response twice, which nothing would catch.
+  return new Response(ReadableStream.from(file) as BodyInit, {
     status: range ? 206 : 200,
     headers: {
       "Content-Type": TYPES[video.mediaKey.split(".").pop()!] ?? "application/octet-stream",

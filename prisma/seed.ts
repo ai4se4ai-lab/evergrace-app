@@ -572,7 +572,8 @@ async function main() {
 
   console.log(`Done.
   Staff login:  ${adminEmail} (password: SEED_ADMIN_PASSWORD, or the default in .env.example)
-  Demo member:  margaret-ellison@example.com (sign in from /login with an emailed link)`);
+  Members:      basic@, member@ and premium@evergrace.example, one on each plan
+                (sign in from /login with an emailed link)`);
 }
 
 type Ids = {
@@ -590,8 +591,12 @@ async function seedMembers({
   videoBySlug,
   flagshipId,
 }: Ids) {
-  // -- member roster (the prototype's 12 people) ---------------------------
+  // -- member roster: a test account for each plan, then the prototype's 12 people
   const roster = [
+    // On the Active track, so only the plan decides what these three can open.
+    { email: "basic@evergrace.example", name: "Test Basic", age: 70, track: "ACTIVE", plan: "BASIC", joinedDaysAgo: 60, lastActiveDaysAgo: 0, progress: 40, sessions: 2 },
+    { email: "member@evergrace.example", name: "Test Member", age: 70, track: "ACTIVE", plan: "MEMBER", joinedDaysAgo: 60, lastActiveDaysAgo: 0, progress: 60, sessions: 4 },
+    { email: "premium@evergrace.example", name: "Test Premium", age: 70, track: "ACTIVE", plan: "PREMIUM", joinedDaysAgo: 60, lastActiveDaysAgo: 0, progress: 80, sessions: 6 },
     { name: "Margaret Ellison", age: 74, track: "SEATED", plan: "PREMIUM", joinedDaysAgo: 100, lastActiveDaysAgo: 0, progress: 82, sessions: 5 },
     { name: "Harold Weiss", age: 81, track: "SEATED", plan: "MEMBER", joinedDaysAgo: 130, lastActiveDaysAgo: 2, progress: 64, sessions: 4 },
     { name: "Doris Nakamura", age: 69, track: "SUPPORTED", plan: "PREMIUM", joinedDaysAgo: 190, lastActiveDaysAgo: 0, progress: 91, sessions: 6 },
@@ -609,16 +614,11 @@ async function seedMembers({
   const published = videos.filter((v) => v.status === "PUBLISHED" && !v.earlyAccessDays);
 
   for (const person of roster) {
-    const email = `${slugify(person.name)}@example.com`;
+    const email = "email" in person ? person.email : `${slugify(person.name)}@example.com`;
     const user = await prisma.user.upsert({
       where: { email },
-      update: {
-        name: person.name,
-        age: person.age,
-        track: person.track,
-        plan: person.plan,
-        lastActiveAt: daysAgo(person.lastActiveDaysAgo),
-      },
+      // Plan and track stay as they are now: a plan must match its subscription.
+      update: { lastActiveAt: daysAgo(person.lastActiveDaysAgo) },
       create: {
         email,
         name: person.name,
@@ -641,11 +641,11 @@ async function seedMembers({
 
     await prisma.healthCheckIn.upsert({
       where: { userId: user.id },
-      update: { ...answers, computedTrack: person.track },
+      update: {},
       create: { userId: user.id, ...answers, computedTrack: person.track },
     });
 
-    await seedSubscription(user.id, person.plan);
+    await seedSubscription(user.id, user.plan as Plan);
 
     // Progress spread across videos their plan includes, averaging to `progress`.
     const targets = published

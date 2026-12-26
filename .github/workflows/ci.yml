@@ -146,6 +146,7 @@ jobs:
         include:
           - { group: public, specs: "public-journeys accessibility" }
           - { group: member, specs: "member" }
+          - { group: plans, specs: "plans" }
           - { group: staff, specs: "staff admin-console" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

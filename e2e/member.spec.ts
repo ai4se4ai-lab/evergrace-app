@@ -9,7 +9,8 @@ const readyToPlay = (page: Page) => expect(page.getByRole("button", { name: "Pla
 test("a new member signs up, practises, and sees it on the dashboard", async ({ page }) => {
   await signUp(page);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Eva");
-  await expect(page.getByText("Your track: Seated")).toBeVisible();
+  // Shown beside the greeting where there is room for it.
+  await expect(page.getByText("Your track: Seated")).toBeVisible({ visible: page.viewportSize()!.width >= 1024 });
 
   await page.goto("/library/seated-balance-and-breathing");
   await page.getByRole("button", { name: "Play", exact: true }).click();

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { RetryButton } from "@/components/admin/retry-button";
 import { Card } from "@/components/ui/card";
-import { requireAdmin } from "@/lib/auth";
+import { requireStaffPage } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
 export const metadata: Metadata = { title: "Activity" };
@@ -19,7 +19,7 @@ const when = (date: Date) =>
   date.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 
 export default async function ActivityPage() {
-  await requireAdmin();
+  await requireStaffPage();
   const [log, failed, waiting] = await Promise.all([
     prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 100 }),
     prisma.outboxEvent.findMany({

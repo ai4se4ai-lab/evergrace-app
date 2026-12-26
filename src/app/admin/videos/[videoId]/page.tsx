@@ -7,20 +7,21 @@ import { TranscriptEditor } from "@/components/admin/transcript-editor";
 import { VideoEditForm } from "@/components/admin/video-edit-form";
 import { AccessBadge, VideoStatusBadge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { requireAdmin } from "@/lib/auth";
+import { requireStaffPage } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getVideoForEdit } from "@/lib/queries";
 
 type Params = { params: Promise<{ videoId: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  await requireStaffPage(); // A draft's title is not public either.
   const { videoId } = await params;
   const video = await prisma.video.findUnique({ where: { id: videoId } });
   return { title: video ? `Edit ${video.title}` : "Edit video" };
 }
 
 export default async function AdminVideoDetailPage({ params }: Params) {
-  await requireAdmin();
+  await requireStaffPage();
 
   const { videoId } = await params;
   const video = await getVideoForEdit(videoId);
