@@ -107,7 +107,7 @@ export default async function AdminSettingsPage() {
 
               <div className="flex flex-col gap-1 text-[0.88em] text-muted">
                 {row.variables.map((variable) => (
-                  <code key={variable}>{variable}</code>
+                  <code key={variable} className="break-all">{variable}</code>
                 ))}
               </div>
             </li>

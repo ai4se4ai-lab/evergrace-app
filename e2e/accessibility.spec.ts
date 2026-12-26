@@ -18,6 +18,22 @@ async function audit(page: Page, paths: string[]) {
   }
   expect(found).toEqual([]);
 }
+/** Nothing may stick out sideways, even with large text on a small screen. */
+async function fits(page: Page, paths: string[]) {
+  const found: string[] = [];
+  for (const path of paths) {
+    await page.goto(path);
+    for (const [width, size] of [[320, "16"], [390, "24"], [768, "24"]] as const) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate((value) => (document.documentElement.dataset.textSize = value), size);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      if (overflow > 1) found.push(`${path}: ${overflow}px too wide at ${width}px with ${size}px text`);
+    }
+  }
+  expect(found).toEqual([]);
+}
+const MEMBER = ["/dashboard", "/account", "/notifications", "/account/confirm?plan=MEMBER"];
+const STAFF = ["reports", "videos", "videos/upload", "videos/levels", "users", "content/blog", "content/team", "content/categories", "content/masters", "announcements", "staff", "activity", "settings"].map((name) => `/admin/${name}`);
 const PUBLIC = ["/", "/library", "/library/seated-balance-and-breathing", "/library/tai-chi-weight-shifts", "/about", "/blog", "/login", "/onboarding", "/admin/login"];
 
 test.beforeEach(async ({ page }) => page.emulateMedia({ reducedMotion: "reduce" }));
@@ -34,13 +50,27 @@ test("public pages in the dark theme, on a phone", async ({ page }) => {
 
 test("member pages, on a computer and a phone", async ({ page }) => {
   await signInMember(page, "margaret-ellison@example.com");
-  const pages = ["/dashboard", "/account", "/notifications", "/account/confirm?plan=MEMBER"];
-  await audit(page, pages);
+  await audit(page, MEMBER);
   await page.setViewportSize({ width: 390, height: 844 });
-  await audit(page, pages);
+  await audit(page, MEMBER);
 });
 
 test("staff pages", async ({ page }) => {
   await signInStaff(page);
-  await audit(page, ["reports", "videos", "videos/upload", "videos/levels", "users", "content/blog", "content/team", "content/categories", "announcements", "staff", "activity", "settings"].map((name) => `/admin/${name}`));
+  await audit(page, STAFF);
+});
+
+test("large text and small screens", async ({ page, browser }) => {
+  await fits(page, PUBLIC);
+  const member = await (await browser.newContext()).newPage();
+  await signInMember(member, "margaret-ellison@example.com");
+  await fits(member, MEMBER);
+  const staff = await (await browser.newContext()).newPage();
+  await signInStaff(staff);
+  await fits(staff, STAFF);
+  for (const list of ["/admin/videos", "/admin/users"]) {
+    await staff.goto(list);
+    const first = staff.getByRole("table").getByRole("link").first();
+    await fits(staff, [(await first.getAttribute("href"))!]);
+  }
 });

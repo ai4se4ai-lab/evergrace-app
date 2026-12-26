@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { adminSignIn, type FormState } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { keepFields } from "@/lib/keep-fields";
 
 export function AdminLoginForm({ next }: { next?: string }) {
   const [state, formAction, pending] = useActionState<FormState | null, FormData>(
@@ -13,7 +14,7 @@ export function AdminLoginForm({ next }: { next?: string }) {
   );
 
   return (
-    <form action={formAction}>
+    <form action={formAction} onSubmit={keepFields(formAction)}>
       {next ? <input type="hidden" name="next" value={next} /> : null}
       <Field label="Work email" htmlFor="email" error={state?.fieldErrors?.email}>
         <Input

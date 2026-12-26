@@ -10,6 +10,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { healthQuestions } from "@/content/site";
 import { TRACK_DESCRIPTION, TRACK_LABEL, type Track } from "@/lib/domain";
+import { keepFields } from "@/lib/keep-fields";
 import { cn } from "@/lib/utils";
 
 type Answers = Partial<Record<string, string>>;
@@ -234,7 +235,7 @@ function ResultPanel({ track, signedIn }: { track: Track; signedIn: boolean }) {
             ) : null}
           </div>
         ) : (
-          <form action={submit}>
+          <form onSubmit={keepFields(submit)}>
             <h2 className="m-0 mb-2 text-center text-[1.6em]">
               Create your free account to save this
             </h2>

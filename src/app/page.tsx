@@ -35,7 +35,7 @@ export default async function LandingPage({
       <section className="shell grid items-center gap-14 pb-12 pt-[72px] lg:grid-cols-[1.05fr_0.95fr]">
         <div className="animate-fadeup">
           <Eyebrow>{site.tagline}</Eyebrow>
-          <h1 className="mb-5 mt-[22px] text-[3.3em] leading-[1.08] tracking-[-0.02em]">
+          <h1 className="mb-5 mt-[22px] text-[length:min(3.3em,13vw)] leading-[1.08] tracking-[-0.02em]">
             Move with confidence, at your own pace.
           </h1>
           <p className="mb-[34px] max-w-[34ch] text-[1.35em] text-muted">

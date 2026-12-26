@@ -17,7 +17,7 @@ export function RosterTable({
   columns?: "full" | "progress";
 }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full border-collapse text-[1.02em]">
         <caption className="sr-only">
           Member roster with age, class, plan, progress and status

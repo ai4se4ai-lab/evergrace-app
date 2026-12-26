@@ -62,7 +62,7 @@ export default async function ActivityPage() {
         {log.length === 0 ? (
           <p className="m-0 text-muted">Nothing recorded yet.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div role="region" aria-label="Staff activity" tabIndex={0} className="relative overflow-x-auto">
             <table className="w-full border-collapse text-left">
               <thead>
                 <tr className="border-b-2 border-line text-muted">

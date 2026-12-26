@@ -110,51 +110,18 @@ export function SyllabusBuilder({
 
             <ul role="list" className="m-0 mt-4 flex list-none flex-col gap-2 p-0">
               {chapter.lessons.map((lesson, position) => (
-                <li
+                <LessonRow
                   key={lesson.id}
-                  className="flex flex-wrap items-center gap-3 rounded-control border border-line bg-surface px-4 py-3"
-                >
-                  <span className="flex-1 font-semibold">{lesson.title}</span>
-                  <span className="text-[0.95em] text-muted">{lesson.durationMinutes} min</span>
-                  {lesson.completions > 0 ? (
-                    <span className="text-[0.9em] text-muted">
-                      {lesson.completions} completion{lesson.completions === 1 ? "" : "s"}
-                    </span>
-                  ) : null}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    aria-label={`Move ${lesson.title} up`}
-                    disabled={position === 0}
-                    onClick={() => run(() => moveLesson(lesson.id, -1))}
-                  >
-                    ↑
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    aria-label={`Move ${lesson.title} down`}
-                    disabled={position === chapter.lessons.length - 1}
-                    onClick={() => run(() => moveLesson(lesson.id, 1))}
-                  >
-                    ↓
-                  </Button>
-                  <ConfirmButton
-                    label="Remove"
-                    title={`Remove “${lesson.title}”?`}
-                    description={
-                      lesson.completions > 0
-                        ? `${lesson.completions} member(s) have completed this lesson. Their completion records go too.`
-                        : "This removes the lesson from the roadmap."
-                    }
-                    onConfirm={async () => {
-                      const result = await deleteLesson(lesson.id);
-                      setMessage(result.message ?? null);
-                      if (result.ok) refresh();
-                      return result;
-                    }}
-                  />
-                </li>
+                  chapterId={chapter.id}
+                  lesson={lesson}
+                  first={position === 0}
+                  last={position === chapter.lessons.length - 1}
+                  onMove={(by) => run(() => moveLesson(lesson.id, by))}
+                  onDone={(result) => {
+                    setMessage(result.message ?? null);
+                    refresh();
+                  }}
+                />
               ))}
             </ul>
 
@@ -260,6 +227,129 @@ function ChapterTitle({
         Cancel
       </Button>
     </div>
+  );
+}
+
+function LessonRow({
+  chapterId,
+  lesson,
+  first,
+  last,
+  onMove,
+  onDone,
+}: {
+  chapterId: string;
+  lesson: VideoForEdit["chapters"][number]["lessons"][number];
+  first: boolean;
+  last: boolean;
+  onMove: (by: -1 | 1) => void;
+  onDone: (result: { ok: boolean; message?: string }) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState(lesson.title);
+  const [minutes, setMinutes] = useState(String(lesson.durationMinutes));
+  const [pending, startTransition] = useTransition();
+
+  const row =
+    "flex flex-wrap items-center gap-3 rounded-control border border-line bg-surface px-4 py-3";
+
+  if (editing) {
+    return (
+      <li className={row}>
+        <Input
+          aria-label="Lesson title"
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          className="min-w-[160px] flex-1"
+        />
+        <Input
+          aria-label="Lesson minutes"
+          type="number"
+          min={1}
+          max={180}
+          value={minutes}
+          onChange={(event) => setMinutes(event.target.value)}
+          className="w-[100px]"
+        />
+        <Button
+          size="sm"
+          disabled={pending || title.trim().length < 3}
+          onClick={() =>
+            startTransition(async () => {
+              const result = await saveLesson({
+                id: lesson.id,
+                chapterId,
+                title,
+                durationMinutes: minutes,
+              });
+              if (result.ok) setEditing(false);
+              onDone(result);
+            })
+          }
+        >
+          Save
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => setEditing(false)}>
+          Cancel
+        </Button>
+      </li>
+    );
+  }
+
+  return (
+    <li className={row}>
+      <span className="flex-1 font-semibold">{lesson.title}</span>
+      <span className="text-[0.95em] text-muted">{lesson.durationMinutes} min</span>
+      {lesson.completions > 0 ? (
+        <span className="text-[0.9em] text-muted">
+          {lesson.completions} completion{lesson.completions === 1 ? "" : "s"}
+        </span>
+      ) : null}
+      <Button
+        variant="outline"
+        size="sm"
+        aria-label={`Move ${lesson.title} up`}
+        disabled={first}
+        onClick={() => onMove(-1)}
+      >
+        ↑
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        aria-label={`Move ${lesson.title} down`}
+        disabled={last}
+        onClick={() => onMove(1)}
+      >
+        ↓
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        aria-label={`Edit ${lesson.title}`}
+        onClick={() => {
+          setTitle(lesson.title);
+          setMinutes(String(lesson.durationMinutes));
+          setEditing(true);
+        }}
+      >
+        Edit
+      </Button>
+      <ConfirmButton
+        label="Remove"
+        title={`Remove “${lesson.title}”?`}
+        description={
+          lesson.completions > 0
+            ? `${lesson.completions} member(s) have completed this lesson. Their completion records go too.`
+            : "This removes the lesson from the roadmap."
+        }
+        onConfirm={async () => {
+          const result = await deleteLesson(lesson.id);
+          onDone(result);
+          return result;
+        }}
+      />
+    </li>
   );
 }
 

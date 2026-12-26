@@ -58,7 +58,7 @@ Three panels:
   notified) and **Delete video**, which states how many member progress records
   will go with it.
 - **Roadmap** — chapter and lesson builder. Add, rename, reorder (↑/↓), and
-  remove chapters; add and remove lessons. Removing something that members have
+  remove chapters and lessons. Removing something that members have
   completed says so before you confirm.
 - **Transcript** — one `m:ss  text` line per caption, edited as a block. Parsing
   is strict and names the offending line number; a malformed transcript is

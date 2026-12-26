@@ -82,7 +82,7 @@ export function CatalogTable({ rows }: { rows: Row[] }) {
         </p>
       ) : null}
 
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full border-collapse text-[1.02em]">
           <caption className="sr-only">Video catalog with access level and status</caption>
           <thead>

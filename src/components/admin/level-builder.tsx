@@ -93,7 +93,7 @@ export function LevelBuilder({
                 <span className="text-[1.7em] font-extrabold">{index}</span>
               </div>
 
-              <div className="min-w-0 flex-1">
+              <div className="min-w-[min(100%,260px)] flex-1">
                 <div className="flex flex-wrap items-baseline gap-3">
                   <h3 className="m-0 text-[1.25em]">{level.name}</h3>
                   <span className="font-semibold text-[0.95em] text-muted">
@@ -122,7 +122,7 @@ export function LevelBuilder({
                 </div>
               </div>
 
-              <div className="flex flex-none flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"
                   size="sm"

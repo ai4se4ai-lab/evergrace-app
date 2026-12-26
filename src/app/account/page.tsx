@@ -171,7 +171,7 @@ export default async function AccountPage({
         {invoices.length > 0 ? (
           <Card className="md:col-span-2">
             <h2 className="m-0 mb-4 text-[1.35em]">Payments</h2>
-            <div className="overflow-x-auto">
+            <div role="region" aria-label="Payments" tabIndex={0} className="relative overflow-x-auto">
               <table className="w-full border-collapse text-left">
                 <thead>
                   <tr className="border-b-2 border-line text-muted">

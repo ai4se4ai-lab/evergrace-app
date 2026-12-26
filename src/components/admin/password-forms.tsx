@@ -6,6 +6,7 @@ import { useActionState } from "react";
 import { requestPasswordReset, setStaffPassword } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { keepFields } from "@/lib/keep-fields";
 
 export function ForgotPasswordForm() {
   const [state, action, pending] = useActionState(requestPasswordReset, null);
@@ -22,7 +23,7 @@ export function ForgotPasswordForm() {
     );
   }
   return (
-    <form action={action}>
+    <form action={action} onSubmit={keepFields(action)}>
       <Field label="Work email" htmlFor="email" error={state?.fieldErrors?.email ?? state?.message}>
         <Input id="email" name="email" type="email" required autoComplete="username" />
       </Field>
@@ -36,7 +37,7 @@ export function ForgotPasswordForm() {
 export function SetPasswordForm({ token }: { token: string }) {
   const [state, action, pending] = useActionState(setStaffPassword, null);
   return (
-    <form action={action}>
+    <form action={action} onSubmit={keepFields(action)}>
       <input type="hidden" name="token" value={token} />
       <Field
         label="New password"

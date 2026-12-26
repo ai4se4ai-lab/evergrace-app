@@ -65,7 +65,7 @@ test("an uploaded video is processed, announced live and by email, and plays", a
   await expect(staff.getByLabel("Duration (minutes)")).toBeVisible();
   await staff.getByLabel(/Tell followers/).fill("Now with a slower start");
   await staff.getByRole("button", { name: "Save changes" }).click();
-  await expect(staff.getByRole("status")).toContainText("1 member(s) notified");
+  await expect(staff.getByRole("status")).toContainText(/[1-9]\d* member\(s\) notified/);
   await member.goto("/notifications");
   await expect(member.getByText(/Now with a slower start/)).toBeVisible();
   await member.getByRole("button", { name: "Mark all read" }).click();

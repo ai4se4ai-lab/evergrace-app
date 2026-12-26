@@ -20,6 +20,8 @@ export function RosterFilters({
 
   return (
     <form
+      // Start afresh when the filters change, or "Clear" would leave them showing.
+      key={JSON.stringify(filter)}
       method="get"
       action={action}
       className="mb-5 flex flex-wrap items-end gap-3.5"

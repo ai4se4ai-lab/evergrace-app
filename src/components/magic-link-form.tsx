@@ -6,6 +6,7 @@ import { useActionState } from "react";
 import { requestMagicLink, type FormState } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { keepFields } from "@/lib/keep-fields";
 
 export function MagicLinkForm({ next }: { next?: string }) {
   const [state, formAction, pending] = useActionState<FormState | null, FormData>(
@@ -32,7 +33,7 @@ export function MagicLinkForm({ next }: { next?: string }) {
   }
 
   return (
-    <form action={formAction} className="text-left">
+    <form action={formAction} onSubmit={keepFields(formAction)} className="text-left">
       {next ? <input type="hidden" name="next" value={next} /> : null}
       <Field label="Your email address" htmlFor="email" error={state?.fieldErrors?.email}>
         <Input
