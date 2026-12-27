@@ -91,14 +91,22 @@ export const notificationSettingsSchema = z.object({
   notifyEmail: z.boolean(),
 });
 
+const audienceShape = {
+  audience: z.enum(["ALL", "PLAN", "CATEGORY", "CLASS"]),
+  audienceValue: z.string().optional(),
+};
+// Without this, an empty value would match everyone rather than nobody.
+const hasAudience = (value: { audience: string; audienceValue?: string }) =>
+  value.audience === "ALL" || Boolean(value.audienceValue);
+
+export const audienceSchema = z.object(audienceShape).refine(hasAudience, "Choose who should get it.");
 export const announcementSchema = z
   .object({
     title: z.string().trim().min(3, "Give the announcement a title.").max(120),
     body: z.string().trim().min(3, "Write the message.").max(1000),
-    audience: z.enum(["ALL", "PLAN", "CATEGORY"]),
-    audienceValue: z.string().optional(),
+    ...audienceShape,
   })
-  .refine((value) => value.audience === "ALL" || value.audienceValue, "Choose who should get it.");
+  .refine(hasAudience, "Choose who should get it.");
 
 export const staffInviteSchema = z.object({
   email: emailSchema,

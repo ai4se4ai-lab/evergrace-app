@@ -45,6 +45,7 @@ model User {
   healthAnswers     HealthCheckIn?
   progress          Progress[]
   follows           Follow[]
+  classes           ClassMember[]
   notifications     Notification[]
   moodCheckIns      MoodCheckIn[]
   savedVideos       SavedVideo[]
@@ -200,9 +201,11 @@ model Announcement {
   id            String   @id @default(cuid())
   title         String
   body          String
-  audience      String // ALL | PLAN | CATEGORY
+  audience      String // ALL | PLAN | CATEGORY | CLASS
   audienceValue String?
   audienceLabel String
+  inAppCount    Int? // how many it reached; empty until it is delivered
+  emailCount    Int?
   createdById   String?
   createdAt     DateTime @default(now())
 }
@@ -271,8 +274,21 @@ model ScheduleEvent {
   skipped     String[]  @default([]) // YYYY-MM-DD, days it does not happen
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @default(now()) @updatedAt
+  people      ClassMember[]
 
   @@index([startsOn])
+}
+
+/// A member's place in a class or event. Staff keep the list.
+model ClassMember {
+  eventId   String
+  event     ScheduleEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+
+  @@id([eventId, userId])
+  @@index([userId])
 }
 
 model Level {

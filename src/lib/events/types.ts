@@ -1,5 +1,5 @@
 import type { EmailContent } from "../email-template";
-export type AnnouncementAudience = "ALL" | "PLAN" | "CATEGORY";
+export type AnnouncementAudience = "ALL" | "PLAN" | "CATEGORY" | "CLASS";
 
 /** Everything the platform publishes. Payloads hold ids, not snapshots. */
 export type DomainEvent =

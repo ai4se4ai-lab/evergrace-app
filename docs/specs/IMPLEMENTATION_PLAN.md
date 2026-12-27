@@ -57,7 +57,7 @@ retry re-runs only what failed. Replicas can all poll safely.
 |---|---|
 | May this viewer watch this video? | `planPolicy`, `earlyAccessPolicy`, `safetyPolicy` |
 | Who hears about a video, and why? | master, level, category audiences (most specific reason wins) |
-| Who receives an announcement? | everyone, by plan, by focus area |
+| Who receives an announcement? | everyone, by class, by plan, by focus area |
 | How is the catalog ordered? | recommended, newest, popular, shortest, title |
 
 ### Factory

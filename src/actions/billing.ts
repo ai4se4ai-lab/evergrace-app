@@ -75,5 +75,5 @@ export async function keepPlan(): Promise<ActionResult> {
   const viewer = await requireViewer();
   await keepCurrentPlan(viewer.id);
   revalidatePath("/account");
-  return { ok: true, message: `You’re staying on ${PLAN_LABEL[viewer.plan]}.` };
+  return { ok: true, message: `You’re staying on the ${PLAN_LABEL[viewer.plan]} plan.` };
 }

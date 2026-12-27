@@ -6,6 +6,8 @@ import { audit } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { EVENT_KIND_LABEL, type EventKind } from "@/lib/domain";
+import { reachableMembers } from "@/lib/notifications/audience";
+import { containing } from "@/lib/utils";
 import { calendarDaySchema, scheduleEventSchema } from "@/lib/validation";
 
 import type { AdminResult } from "./admin";
@@ -43,6 +45,47 @@ export async function saveScheduleEvent(input: unknown): Promise<AdminResult> {
   await audit(staff, id ? "Changed the calendar" : "Added to the calendar", name(event), event.startsOn);
   revalidatePath("/admin", "layout");
   return { ok: true, message: `Saved “${event.title}”.` };
+}
+
+export type Person = { id: string; name: string; email: string };
+
+/** Members who match the search and aren't in this class yet. */
+export async function findPeopleForClass(eventId: string, search: string): Promise<Person[]> {
+  await requireAdmin();
+  const text = String(search).trim().slice(0, 100);
+  if (text.length < 2) return [];
+  const contains = containing(text);
+  const found = await prisma.user.findMany({
+    where: {
+      ...reachableMembers,
+      classes: { none: { eventId: String(eventId) } },
+      OR: [{ name: contains }, { email: contains }, { username: contains }],
+    },
+    select: { id: true, name: true, email: true },
+    orderBy: [{ name: "asc" }, { email: "asc" }],
+    take: 8,
+  });
+  return found.map((person) => ({ ...person, name: person.name ?? person.email }));
+}
+
+/** States the wanted result, so pressing twice is harmless. */
+export async function setClassMember(eventId: string, userId: string, member: boolean): Promise<AdminResult> {
+  const staff = await requireAdmin();
+  const [event, person] = await Promise.all([
+    prisma.scheduleEvent.findUnique({ where: { id: String(eventId) } }),
+    prisma.user.findFirst({ where: { id: String(userId), role: "MEMBER" } }),
+  ]);
+  if (!event) return { ok: false, message: "That class is no longer on the calendar." };
+  if (!person) return { ok: false, message: "That member no longer exists." };
+
+  const key = { eventId: event.id, userId: person.id };
+  const { count } = member
+    ? await prisma.classMember.createMany({ data: [key], skipDuplicates: true })
+    : await prisma.classMember.deleteMany({ where: key });
+  if (count > 0) await audit(staff, member ? "Added to a class" : "Removed from a class", person.email, event.title);
+  revalidatePath("/admin", "layout");
+  const who = person.name ?? person.email;
+  return { ok: true, message: member ? `Added ${who}.` : `Removed ${who}.` };
 }
 
 /** Calls off one day of something that repeats, leaving the rest. */

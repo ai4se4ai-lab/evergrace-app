@@ -8,7 +8,7 @@ import {
 const event = (data: Partial<ScheduleEvent> = {}): ScheduleEvent => ({
   id: "e", kind: "CLASS", title: "Tai chi", notes: "", location: "", masterId: null, masterName: null,
   startsOn: "2026-12-07", endsOn: "2026-12-07", startMinute: 540, endMinute: 600,
-  everyWeeks: 0, weekdays: [], repeatUntil: null, skipped: [], ...data,
+  everyWeeks: 0, weekdays: [], repeatUntil: null, skipped: [], people: 0, ...data,
 });
 const days = (data: Partial<ScheduleEvent>, from = "2026-12-01", to = "2026-12-31") =>
   occurrences([event(data)], from, to).map(({ day }) => day.slice(5));

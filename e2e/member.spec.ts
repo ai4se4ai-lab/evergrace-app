@@ -90,10 +90,10 @@ test("each plan opens exactly its videos, all the way up and back down", async (
 
   // Cancelling keeps what was paid for, and can be undone.
   await choosePlan(page, "Basic");
-  await expect(page.getByRole("button", { name: "Stay on Premium" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Stay on the Premium plan" })).toBeVisible();
   expect(await locked()).toEqual([false, false, false]);
   await page.goto("/account");
-  await page.getByRole("button", { name: "Stay on Premium" }).click();
+  await page.getByRole("button", { name: "Stay on the Premium plan" }).click();
   await expect(page.getByText(/Renews on/)).toBeVisible();
   await expect(page.getByRole("cell", { name: "$19.00" })).toBeVisible();
 });

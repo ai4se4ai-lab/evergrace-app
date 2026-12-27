@@ -61,6 +61,7 @@ const ANNOUNCEMENT_AUDIENCES: Record<
   ALL: () => ({}),
   PLAN: (plan) => ({ plan }),
   CATEGORY: (categoryId) => ({ follows: { some: { categoryId } } }),
+  CLASS: (eventId) => ({ classes: { some: { eventId } } }),
 };
 
 export const reachableMembers = { role: "MEMBER", suspendedAt: null } as const;

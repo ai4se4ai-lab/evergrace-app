@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
-import { choosePlan, emailTo, linkIn, newEmail, RUN, signInStaff, signUp } from "./support";
+import { choosePlan, emailTo, linkIn, MAIL_URL, newEmail, RUN, signInStaff, signUp } from "./support";
 
 const CLIP = path.join(__dirname, "fixtures/clip.webm");
 const bell = (page: Page) => page.getByRole("button", { name: /^Notifications/ });
@@ -109,7 +109,7 @@ test("staff give a plan, suspend and restore a member, and it is all logged", as
   await staff.getByRole("link", { name: "Eva Tester" }).click();
   await staff.getByLabel("Give a plan at no charge").selectOption("PREMIUM");
   await staff.getByRole("button", { name: "Set plan" }).click();
-  await expect(staff.getByRole("status")).toContainText("now on Premium");
+  await expect(staff.getByRole("status")).toContainText("now on the Premium plan");
   await member.goto("/library/the-eight-silken-breaths");
   await expect(member.getByRole("button", { name: "Play", exact: true })).toBeVisible();
 
@@ -147,6 +147,65 @@ test("an announcement reaches the members of one plan", async ({ browser }) => {
   await member.goto("/notifications");
   await expect(member.getByText(`Basic news ${RUN}`)).toBeVisible();
   await expect(member.getByText(`Premium news ${RUN}`)).toHaveCount(0);
+});
+
+test("an announcement reaches the people in one class, by email only where they chose it", async ({ browser }) => {
+  test.slow();
+  const { member, staff } = await both(browser);
+  const [bellOnly, outsider] = await Promise.all([1, 2].map(() => browser.newContext().then((context) => context.newPage())));
+  const [bellEmail, outsiderEmail] = [await signUp(bellOnly), await signUp(outsider)];
+  await member.goto("/account");
+  await expect(member.getByRole("checkbox", { name: /By email/ })).not.toBeChecked();
+  await member.getByRole("checkbox", { name: /By email/ }).check();
+  await member.getByRole("button", { name: "Save my choices" }).click();
+  await expect(member.getByText("Your notification choices are saved.")).toBeVisible();
+  const mailed = (await member.getByText(/@example\.com/).first().textContent())!.match(/\S+@example\.com/)![0];
+
+  // A class of its own, then its people.
+  const title = `Class ${RUN}`;
+  await staff.goto("/admin/calendar?new=1");
+  await staff.getByLabel("Title").fill(title);
+  await staff.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(staff.getByRole("dialog")).toHaveCount(0);
+  await staff.getByRole("button", { name: new RegExp(title) }).first().click();
+  await staff.getByRole("link", { name: "Add people to it" }).click();
+  await expect(staff.getByRole("heading", { name: title })).toBeVisible();
+  await expect(staff.getByRole("link", { name: "Write to this class" })).toHaveCount(0);
+  for (const [index, email] of [mailed, bellEmail].entries()) {
+    await staff.getByLabel("Find a member").fill(email);
+    await staff.getByRole("listitem").filter({ hasText: email }).getByRole("button", { name: /^Add/ }).click();
+    await expect(staff.getByRole("heading", { name: `People in it (${index + 1})` })).toBeVisible();
+  }
+  await expect(staff.getByText("Notifications and email", { exact: true })).toBeVisible();
+  await expect(staff.getByText("Notifications only", { exact: true })).toBeVisible();
+
+  // The class is already chosen, and the form says how it arrives.
+  await staff.getByRole("link", { name: "Write to this class" }).click();
+  await expect(staff.getByLabel("Who gets it").locator("option:checked")).toContainText(`${title} (`);
+  await expect(staff.getByText("How it reaches 2 members")).toBeVisible();
+  await expect(staff.getByText("2 in their EverGrace notifications")).toBeVisible();
+  await expect(staff.getByText("1 by email", { exact: true })).toBeVisible();
+  const news = `Room change ${RUN}`;
+  await staff.getByLabel("Title").fill(news);
+  await staff.getByLabel("Message").fill("We meet in the garden room.");
+  await staff.getByRole("button", { name: "Send announcement" }).click();
+  await expect(staff.getByRole("status").filter({ hasText: "Sent." })).toHaveText("Sent. 2 in notifications, 1 by email.");
+  await expect(staff.getByRole("listitem").filter({ hasText: news })).toContainText("2 in notifications · 1 by email");
+
+  expect((await emailTo(mailed, new RegExp(news))).Text).toContain("garden room");
+  for (const [page, count] of [[member, 1], [bellOnly, 1], [outsider, 0]] as const) {
+    await page.goto("/notifications");
+    await expect(page.getByText(news)).toHaveCount(count);
+  }
+  for (const address of [bellEmail, outsiderEmail]) {
+    const query = encodeURIComponent(`to:"${address}" subject:"${news}"`);
+    expect((await (await fetch(`${MAIL_URL}/api/v1/search?query=${query}`)).json()).messages).toEqual([]);
+  }
+
+  // Removing someone takes them off the list.
+  await staff.goBack();
+  await staff.getByRole("listitem").filter({ hasText: "Notifications only" }).getByRole("button", { name: /^Remove/ }).click();
+  await expect(staff.getByRole("heading", { name: "People in it (1)" })).toBeVisible();
 });
 
 test("a colleague is invited, sets and resets a password, and is removed", async ({ browser }) => {

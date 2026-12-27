@@ -86,7 +86,7 @@ history. **ProcessedWebhook** — events already applied.
 ### Events and audit
 
 **OutboxEvent** — what happened, saved with the change. **EventDelivery** — which
-subscriber has handled it. **Announcement** — messages from staff. **AuditLog** —
+subscriber has handled it. **Announcement** — messages from staff, and how many people each reached in the app and by email. **AuditLog** —
 consequential staff actions.
 
 ### Marketing
@@ -99,6 +99,9 @@ Landing-page copy — hero, features, testimonials, pillars — lives in
 than edited by staff. The spec permits either (§6.1).
 
 ### Schedule
+
+**ClassMember** — a member on the list of one class or event. Staff keep the list, and
+announcements can be sent to it. Deleting the event or the member removes the row.
 
 **ScheduleEvent** — a class or event on the staff calendar. Days are dates and times are
 minutes after midnight, with no timezone; no start time means all day. `everyWeeks` 0 means

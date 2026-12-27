@@ -10,7 +10,7 @@ import { site } from "@/content/site";
 import { prisma } from "@/lib/db";
 import { livePosts } from "@/lib/journal";
 import { stripEmpty } from "@/lib/search-params";
-import { cn } from "@/lib/utils";
+import { cn, containing } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: site.journal,
@@ -38,7 +38,7 @@ export default async function BlogIndexPage({
   const { category, tag } = given;
   const q = given.q?.trim().slice(0, 100);
   const live = livePosts();
-  const contains = { contains: q, mode: "insensitive" as const };
+  const contains = containing(q);
 
   const [posts, categories] = await Promise.all([
     prisma.blogPost.findMany({

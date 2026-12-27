@@ -7,9 +7,10 @@ import { shiftDay } from "./practice";
 
 const dayOf = (date: Date) => date.toISOString().slice(0, 10);
 
-export async function getSchedule(): Promise<ScheduleEvent[]> {
+export async function getSchedule(id?: string): Promise<ScheduleEvent[]> {
   const rows = await prisma.scheduleEvent.findMany({
-    include: { master: { select: { name: true } } },
+    where: { id },
+    include: { master: { select: { name: true } }, _count: { select: { people: true } } },
     orderBy: { startsOn: "asc" },
   });
   return rows.map((row) => ({
@@ -28,7 +29,21 @@ export async function getSchedule(): Promise<ScheduleEvent[]> {
     weekdays: row.weekdays,
     repeatUntil: row.repeatUntil ? dayOf(row.repeatUntil) : null,
     skipped: row.skipped,
+    people: row._count.people,
   }));
+}
+
+/**
+ * Classes and events worth writing to: anything ahead, or finished in the last
+ * month. One asked for by id is always among them, however old.
+ */
+export async function getWritableClasses(today: string, askedFor?: string): Promise<ScheduleEvent[]> {
+  const since = shiftDay(today, -30);
+  const events = (await getSchedule()).filter(
+    (event) =>
+      event.id === askedFor || (event.everyWeeks > 0 ? (event.repeatUntil ?? today) : event.endsOn) >= since,
+  );
+  return events.sort((a, b) => a.title.localeCompare(b.title) || a.startsOn.localeCompare(b.startsOn));
 }
 
 /** What is on over the next two weeks, for the overview. */

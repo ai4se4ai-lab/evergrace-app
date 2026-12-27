@@ -69,6 +69,9 @@ personal data, so the panel carries the confidentiality notice.
   week view to another time.
 - **Repeats.** Every one to four weeks, on any weekdays, with an optional last date. A change
   applies to every date. *Call off this day* removes a single one.
+- **People.** Open an entry and follow *Add people to it* to keep the list of members in a class
+  or event. The list shows how each person gets announcements; *Write to this class* sends one.
+  Deleting the entry deletes its list. Members don't see it.
 - **Finding.** Show or hide classes and events, or search title, place, instructor and notes.
 - **Full screen.** The button or `F`; `Esc` leaves. Editing works there too.
 - **Keys.** Arrows move, `T` today, `W` `M` `Y` `L` change the view, `N` adds.
@@ -177,8 +180,13 @@ published sessions, so the console makes it deliberate.
 
 ## Announcements
 
-A title and message to everyone, one plan, or the followers of a focus area. It
-appears in the bell, and by email for members who chose that.
+A title and message to everyone, the people in one class or event, one plan, or the
+followers of a focus area.
+
+It appears in each member's notifications (the bell). An email goes only to members who
+turned on *By email* in their account, which is off to begin with. Before you send, the form
+shows how many people it reaches each way, and how many have turned both off. Every
+announcement under *Sent* keeps its numbers.
 
 ## Staff
 

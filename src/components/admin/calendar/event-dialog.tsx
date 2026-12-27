@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 import { deleteScheduleEvent, saveScheduleEvent, skipScheduleDay } from "@/actions/admin-calendar";
 import type { ActionOutcome } from "@/components/admin/action-message";
 import { ConfirmButton } from "@/components/admin/confirm-button";
-import { Button } from "@/components/ui/button";
+import { Button, TextLink } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { fromField, repeats, say, toField, WEEKDAYS, weekdayOf, type ScheduleEvent } from "@/lib/calendar";
 import { EVENT_KIND_LABEL, EVENT_KINDS, type EventKind } from "@/lib/domain";
@@ -92,6 +92,13 @@ function EventForm({
       <Dialog.Title className="m-0 text-[1.5em]">{event ? "Change the schedule" : "Schedule a class or event"}</Dialog.Title>
       {event && event.everyWeeks > 0 ? (
         <p className="m-0 mt-1 text-muted">{repeats(event)}. Changes apply to every date.</p>
+      ) : null}
+      {event ? (
+        <p className="m-0 mt-2">
+          <TextLink href={`/admin/calendar/${event.id}`}>
+            {event.people === 0 ? "Add people to it" : `See who’s in it (${event.people})`}
+          </TextLink>
+        </p>
       ) : null}
 
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -194,7 +201,7 @@ function EventForm({
             <ConfirmButton
               label="Delete"
               title={`Delete “${event.title}”?`}
-              description={event.everyWeeks > 0 ? "Every date goes, past ones too. To call off a single day, use the other button." : "It disappears from the calendar for all staff."}
+              description={event.everyWeeks > 0 ? "Every date goes, past ones too, and the list of people in it. To call off a single day, use the other button." : "It disappears from the calendar for all staff, with the list of people in it."}
               onConfirm={async () => {
                 const result = await deleteScheduleEvent(event.id);
                 if (result.ok) onDone(result);

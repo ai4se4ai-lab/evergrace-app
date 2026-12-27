@@ -4,6 +4,7 @@ import type { Viewer } from "./auth";
 import { prisma } from "./db";
 import { EVENT_KIND_LABEL, type EventKind, formatDuration, PLAN_LABEL, STATUS_LABEL, type Plan, type VideoStatus } from "./domain";
 import { formatDay, livePosts } from "./journal";
+import { containing } from "./utils";
 
 export type SearchHit = { href: string; label: string; hint: string };
 export type SearchGroup = { label: string; hits: SearchHit[] };
@@ -18,7 +19,7 @@ export async function quickSearch(viewer: Viewer, text: string, inConsole: boole
   const q = text.trim().slice(0, 80);
   if (q.length < 2) return [];
   const staff = viewer.role === "ADMIN" && inConsole;
-  const contains = { contains: q, mode: "insensitive" as const };
+  const contains = containing(q);
 
   const [videos, posts, members, scheduled] = await Promise.all([
     prisma.video.findMany({

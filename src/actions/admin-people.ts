@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
+import { shortWhen } from "@/lib/calendar";
 import { issueStaffToken, normalizeEmail, recentlyLeft, requireAdmin } from "@/lib/auth";
 import { BillingError, grantComplimentaryPlan } from "@/lib/billing/service";
 import { avatarKey } from "@/lib/avatars";
@@ -12,7 +13,10 @@ import { emailConfigured } from "@/lib/env";
 import { emailFailureNotice, staffEmailNotice } from "@/lib/setup";
 import { PLAN_LABEL, PLANS, type Plan } from "@/lib/domain";
 import { dispatchNow, publish, retryEvent } from "@/lib/events/outbox";
-import { announcementSchema, staffInviteSchema } from "@/lib/validation";
+import type { AnnouncementAudience } from "@/lib/events/types";
+import { audienceWhere } from "@/lib/notifications/audience";
+import { getSchedule } from "@/lib/schedule";
+import { announcementSchema, audienceSchema, staffInviteSchema } from "@/lib/validation";
 
 import type { AdminResult } from "./admin";
 
@@ -34,7 +38,7 @@ export async function setMemberPlan(userId: string, plan: Plan): Promise<AdminRe
   }
   await audit(staff, "Set a member’s plan", member.email, PLAN_LABEL[plan]);
   revalidatePath(`/admin/users/${userId}`);
-  return { ok: true, message: `${member.name ?? member.email} is now on ${PLAN_LABEL[plan]}, at no charge.` };
+  return { ok: true, message: `${member.name ?? member.email} is now on the ${PLAN_LABEL[plan]} plan, at no charge.` };
 }
 
 export async function setMemberSuspended(userId: string, suspended: boolean): Promise<AdminResult> {
@@ -153,6 +157,54 @@ export async function removeStaff(userId: string): Promise<AdminResult> {
 // Announcements and deliveries
 // ---------------------------------------------------------------------------
 
+type Audience = { audience: AnnouncementAudience; audienceValue?: string };
+
+/** What an audience is called, or why it can't be written to. */
+async function nameAudience({ audience, audienceValue }: Audience): Promise<{ label: string } | { problem: string }> {
+  if (audience === "PLAN") {
+    if (!PLANS.includes(audienceValue as Plan)) return { problem: "Unknown plan." };
+    return { label: `${PLAN_LABEL[audienceValue as Plan]} plan` };
+  }
+  if (audience === "CATEGORY") {
+    const category = await prisma.category.findUnique({ where: { id: audienceValue } });
+    return category ? { label: `Followers of ${category.name}` } : { problem: "Unknown focus area." };
+  }
+  if (audience === "CLASS") {
+    const [event] = await getSchedule(audienceValue);
+    if (!event) return { problem: "That class is no longer on the calendar." };
+    if (event.people === 0) return { problem: `Nobody is on the list for “${event.title}” yet. Add people to it first.` };
+    const reachable = await prisma.user.count({
+      where: {
+        AND: [
+          audienceWhere(audience, audienceValue),
+          { OR: [{ notifyInApp: true }, ...(emailConfigured() ? [{ notifyEmail: true }] : [])] },
+        ],
+      },
+    });
+    if (reachable === 0) {
+      return { problem: `Nobody in “${event.title}” would get this: they are suspended or have turned announcements off.` };
+    }
+    return { label: `People in ${event.title} (${shortWhen(event)})` };
+  }
+  return { label: "All members" };
+}
+
+export type Reach = { people: number; inApp: number; email: number; neither: number; emailReady: boolean };
+
+/** How an announcement would arrive, so staff know before they send it. */
+export async function announcementReach(input: unknown): Promise<Reach | null> {
+  await requireAdmin();
+  const parsed = audienceSchema.safeParse(input);
+  if (!parsed.success) return null;
+  const who = audienceWhere(parsed.data.audience, parsed.data.audienceValue);
+  const [people, inApp, email, neither] = await Promise.all(
+    [{}, { notifyInApp: true }, { notifyEmail: true }, { notifyInApp: false, notifyEmail: false }].map((choice) =>
+      prisma.user.count({ where: { AND: [who, choice] } }),
+    ),
+  );
+  return { people, inApp, email, neither, emailReady: emailConfigured() };
+}
+
 export async function sendAnnouncement(input: unknown): Promise<AdminResult> {
   const staff = await requireAdmin();
   const parsed = announcementSchema.safeParse(input);
@@ -160,28 +212,30 @@ export async function sendAnnouncement(input: unknown): Promise<AdminResult> {
   const { title, body, audience } = parsed.data;
   const audienceValue = audience === "ALL" ? undefined : parsed.data.audienceValue;
 
-  let audienceLabel = "All members";
-  if (audience === "PLAN") {
-    if (!PLANS.includes(audienceValue as Plan)) return { ok: false, message: "Unknown plan." };
-    audienceLabel = `${PLAN_LABEL[audienceValue as Plan]} plan`;
-  } else if (audience === "CATEGORY") {
-    const category = await prisma.category.findUnique({ where: { id: audienceValue } });
-    if (!category) return { ok: false, message: "Unknown focus area." };
-    audienceLabel = `Followers of ${category.name}`;
-  }
+  const named = await nameAudience({ audience, audienceValue });
+  if ("problem" in named) return { ok: false, message: named.problem };
+  const audienceLabel = named.label;
 
-  const eventId = await prisma.$transaction(async (tx) => {
+  const { announcementId, eventId } = await prisma.$transaction(async (tx) => {
     const row = await tx.announcement.create({
       data: { title, body, audience, audienceValue, audienceLabel, createdById: staff.id },
     });
-    return publish(tx, { type: "ANNOUNCEMENT", announcementId: row.id, title, body, audience, audienceValue });
+    const event = await publish(tx, { type: "ANNOUNCEMENT", announcementId: row.id, title, body, audience, audienceValue });
+    return { announcementId: row.id, eventId: event };
   });
   const results = await dispatchNow(eventId);
+  // A missing result failed and will be tried again, so its number isn't known yet.
+  const inAppCount = results["in-app"];
+  const emailCount = emailConfigured() ? results["email-fan-out"] : 0;
+  await prisma.announcement.update({ where: { id: announcementId }, data: { inAppCount, emailCount } });
   await audit(staff, "Sent an announcement", title, audienceLabel);
   revalidatePath("/admin/announcements");
   return {
     ok: true,
-    message: `Sent to ${results["in-app"] ?? 0} member(s).`,
+    message:
+      inAppCount === undefined || emailCount === undefined
+        ? "Sent. Part of it is taking longer and will be tried again."
+        : `Sent. ${inAppCount} in notifications, ${emailCount} by email.`,
     setup: emailConfigured()
       ? undefined
       : staffEmailNotice(

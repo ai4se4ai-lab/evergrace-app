@@ -42,6 +42,22 @@ const PUBLIC = ["/", "/library", "/library/seated-balance-and-breathing", "/libr
 
 test.beforeEach(async ({ page }) => page.emulateMedia({ reducedMotion: "reduce" }));
 
+/** The page of one class, with a search under way in its Add people box. */
+test("the people in a class", async ({ page }) => {
+  await signInStaff(page);
+  await page.goto("/admin/calendar?view=list");
+  await page.getByRole("button", { name: /Morning qigong/ }).first().click();
+  await page.getByRole("link", { name: "Add people to it" }).click();
+  await page.getByLabel("Find a member").fill("margaret");
+  await page.getByRole("button", { name: /^Add Margaret/ }).first().click();
+  await expect(page.getByRole("heading", { name: "People in it (1)" })).toBeVisible();
+  const path = new URL(page.url()).pathname;
+  const write = (await page.getByRole("link", { name: "Write to this class" }).getAttribute("href"))!;
+  await audit(page, [path, write]);
+  await audit(page, [path, write], "dark");
+  await fits(page, [path, write]);
+});
+
 test("public pages", ({ page }) => audit(page, PUBLIC));
 
 test("public pages in the dark theme, on a phone", async ({ page }) => {

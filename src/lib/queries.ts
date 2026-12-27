@@ -25,6 +25,7 @@ import { resolvePlayback, resolvePoster, type Playback } from "./media";
 import { localDay, shiftDay, streakFromDays, weeklyMinutes } from "./practice";
 import { serializeTranscript } from "./transcript";
 import type { RosterFilter, VideoFilter } from "./validation";
+import { containing } from "./utils";
 
 // ---------------------------------------------------------------------------
 // Catalog
@@ -590,8 +591,8 @@ export async function getRoster(filter: RosterFilter): Promise<RosterRow[]> {
       role: "MEMBER",
       ...(filter.name ? {
             OR: [
-              { name: { contains: filter.name, mode: "insensitive" as const } },
-              { email: { contains: filter.name, mode: "insensitive" as const } },
+              { name: containing(filter.name) },
+              { email: containing(filter.name) },
             ],
           } : {}),
       ...(filter.track ? { track: filter.track } : {}),
@@ -780,6 +781,7 @@ export async function getMemberDetail(userId: string) {
       practiceDays: true,
       progress: { include: { video: { include: videoInclude } }, orderBy: { updatedAt: "desc" } },
       follows: { include: { category: true, master: true, level: true } },
+      classes: { include: { event: { select: { id: true, title: true } } }, orderBy: { createdAt: "asc" } },
       moodCheckIns: { orderBy: { createdAt: "desc" }, take: 10 },
       savedVideos: { include: { video: true } },
       notifications: { include: { video: true }, orderBy: { createdAt: "desc" }, take: 10 },
@@ -838,6 +840,7 @@ export async function getMemberDetail(userId: string) {
         follow.category?.name ??
         (follow.master ? `Master ${follow.master.name}` : (follow.level?.name ?? "—")),
     })),
+    classes: user.classes.map((row) => row.event),
     saved: user.savedVideos.map((row) => ({
       id: row.id,
       kind: row.kind,

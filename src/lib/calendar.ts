@@ -21,6 +21,8 @@ export type ScheduleEvent = {
   weekdays: number[];
   repeatUntil: string | null;
   skipped: string[];
+  /** How many members are on its list. */
+  people: number;
 };
 
 /** One day on which an event happens. A three-day event has three. */
@@ -127,6 +129,16 @@ export function timesOf(event: ScheduleEvent): string {
   return event.startMinute === null || event.endMinute === null
     ? "All day"
     : `${clock(event.startMinute)} to ${clock(event.endMinute)}`;
+}
+
+/** "Mon, Wed 10 am" or "Jan 9, 10 am": enough to tell two classes with one name apart. */
+export function shortWhen(event: Pick<ScheduleEvent, "everyWeeks" | "weekdays" | "startsOn" | "startMinute">): string {
+  const time = event.startMinute === null ? null : clock(event.startMinute);
+  if (event.everyWeeks === 0) {
+    return [say(event.startsOn, { month: "short", day: "numeric" }), time].filter(Boolean).join(", ");
+  }
+  const days = [...event.weekdays].sort().map((index) => WEEKDAYS[index].slice(0, 3)).join(", ");
+  return [days, time].filter(Boolean).join(" ");
 }
 
 /** "Every 2 weeks on Monday and Friday, until January 9, 2027", or null when it happens once. */

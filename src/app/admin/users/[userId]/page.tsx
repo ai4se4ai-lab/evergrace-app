@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { MemberActions } from "@/components/admin/member-actions";
 import { MemberStatusBadge, PlanBadge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/avatar";
+import { TextLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { site } from "@/content/site";
 import { requireStaffPage } from "@/lib/auth";
@@ -180,6 +181,19 @@ export default async function AdminMemberDetailPage({ params }: Params) {
                   className="rounded-full border-2 border-line px-4 py-2 font-semibold"
                 >
                   {follow.label}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <h4 className="mb-2 mt-6 text-[1.1em]">Classes</h4>
+          {member.classes.length === 0 ? (
+            <p className="m-0 text-muted">Not on a class list.</p>
+          ) : (
+            <ul role="list" className="m-0 flex list-none flex-col p-0">
+              {member.classes.map((event) => (
+                <li key={event.id}>
+                  <TextLink href={`/admin/calendar/${event.id}`}>{event.title}</TextLink>
                 </li>
               ))}
             </ul>

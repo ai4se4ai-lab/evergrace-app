@@ -77,7 +77,7 @@ export default async function AccountPage({
         <p role="status" className="mb-6 rounded-card border-2 border-success bg-success-soft px-5 py-4 font-semibold text-success">
           {viewer.plan === "BASIC"
             ? "✓ Payment received. Your new plan opens as soon as it is confirmed, usually within a minute."
-            : `✓ You’re on ${PLAN_LABEL[viewer.plan]}. Your new videos are open.`}
+            : `✓ You’re on the ${PLAN_LABEL[viewer.plan]} plan. Your new videos are open.`}
         </p>
       ) : null}
       {changed ? (
@@ -133,7 +133,7 @@ export default async function AccountPage({
                   changes.
                 </p>
                 {subscription.provider === "local" ? (
-                  <KeepPlanButton label={`Stay on ${PLAN_LABEL[viewer.plan]}`} />
+                  <KeepPlanButton label={`Stay on the ${PLAN_LABEL[viewer.plan]} plan`} />
                 ) : null}
               </div>
             ) : subscription?.provider === "comp" && subscription.status === "ACTIVE" ? (

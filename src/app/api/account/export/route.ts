@@ -30,6 +30,7 @@ export async function GET() {
           level: { select: { name: true } },
         },
       },
+      classes: { select: { createdAt: true, event: { select: { title: true } } } },
       notifications: { select: { title: true, reason: true, read: true, createdAt: true, video: title } },
     },
   });

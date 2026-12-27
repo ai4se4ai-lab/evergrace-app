@@ -12,7 +12,8 @@ vi.mock("@/lib/mail", async (original) => ({
 
 import { setVideoAccess, setVideoStatus } from "@/actions/admin";
 import { updateVideo } from "@/actions/admin-video";
-import { retryDelivery, sendAnnouncement } from "@/actions/admin-people";
+import { findPeopleForClass, setClassMember } from "@/actions/admin-calendar";
+import { announcementReach, retryDelivery, sendAnnouncement } from "@/actions/admin-people";
 import { GET as list, PATCH as markRead } from "@/app/api/notifications/route";
 import { GET as stream } from "@/app/api/notifications/stream/route";
 import { prisma } from "@/lib/db";
@@ -134,14 +135,77 @@ describe("NOT-3 announcements", () => {
     const send = (audience: string, audienceValue?: string) =>
       sendAnnouncement({ title: "Class news", body: "A new class on Monday.", audience, audienceValue });
 
-    expect((await send("ALL")).message).toBe("Sent to 2 member(s).");
-    expect((await send("PLAN", "PREMIUM")).message).toBe("Sent to 1 member(s).");
-    expect((await send("CATEGORY", cat.id)).message).toBe("Sent to 1 member(s).");
+    expect((await send("ALL")).message).toBe("Sent. 2 in notifications, 0 by email.");
+    expect((await send("PLAN", "PREMIUM")).message).toBe("Sent. 1 in notifications, 0 by email.");
+    expect((await send("CATEGORY", cat.id)).message).toBe("Sent. 1 in notifications, 0 by email.");
     expect(await notesOf(basic.id)).toHaveLength(2);
     expect(await notesOf(premium.id)).toHaveLength(2);
     expect((await send("PLAN", "GOLD")).ok).toBe(false);
     expect((await send("CATEGORY")).ok).toBe(false);
     expect((await send("CATEGORY", "nope")).ok).toBe(false);
+  });
+});
+
+describe("NOT-7 announcements to a class", () => {
+  const say = (audienceValue?: string) =>
+    ({ title: "Class news", body: "We start at 11 on Monday.", audience: "CLASS", audienceValue });
+
+  it("reach only its people, each in the way they chose", async () => {
+    for (const name of ["SMTP_HOST", "SMTP_USER", "SMTP_PASS"]) vi.stubEnv(name, "set");
+    await world();
+    const [bell, both, mailOnly, off, suspended, other] = [
+      await fx.member(), await fx.member({ notifyEmail: true }),
+      await fx.member({ notifyInApp: false, notifyEmail: true }), await fx.member({ notifyInApp: false }),
+      await fx.member({ suspendedAt: new Date(), notifyEmail: true }), await fx.member({ notifyEmail: true }),
+    ];
+    const day = new Date("2031-03-03");
+    const [qigong, balance] = await Promise.all(
+      ["Qigong", "Balance"].map((title) => prisma.scheduleEvent.create({ data: { title, startsOn: day, endsOn: day, startMinute: 600, endMinute: 660 } })),
+    );
+    for (const person of [bell, both, mailOnly, off, suspended]) await setClassMember(qigong.id, person.id, true);
+    await setClassMember(balance.id, other.id, true);
+
+    expect(await announcementReach(say(qigong.id))).toMatchObject({ people: 4, inApp: 2, email: 2, neither: 1 });
+    expect((await sendAnnouncement(say(qigong.id))).message).toBe("Sent. 2 in notifications, 2 by email.");
+    await drainOutbox();
+    expect(mail.sent.map((m) => m.to).sort()).toEqual([both.email, mailOnly.email].sort());
+    expect(await prisma.notification.count()).toBe(2);
+    expect(await notesOf(other.id)).toHaveLength(0);
+    expect(await prisma.announcement.findFirstOrThrow()).toMatchObject({
+      audienceLabel: "People in Qigong (Mar 3, 10 am)", inAppCount: 2, emailCount: 2,
+    });
+    vi.unstubAllEnvs();
+  });
+
+  it("are refused for an empty, missing or unnamed class", async () => {
+    await world();
+    await fx.member();
+    const day = new Date("2031-03-03");
+    const empty = await prisma.scheduleEvent.create({ data: { title: "Empty", startsOn: day, endsOn: day } });
+    for (const value of [empty.id, "nope", "", undefined]) expect((await sendAnnouncement(say(value))).ok).toBe(false);
+    expect(await announcementReach(say())).toBeNull();
+    expect(await prisma.announcement.count()).toBe(0);
+  });
+
+  it("use a list only staff can see or change", async () => {
+    const { boss } = await world();
+    const person = await fx.member({ name: "Rosa Diaz" });
+    const day = new Date("2031-03-03");
+    const event = await prisma.scheduleEvent.create({ data: { title: "Qigong", startsOn: day, endsOn: day } });
+    expect(await findPeopleForClass(event.id, "rosa")).toEqual([{ id: person.id, name: "Rosa Diaz", email: person.email }]);
+    await setClassMember(event.id, person.id, true);
+    await setClassMember(event.id, person.id, true);
+    expect(await prisma.classMember.count()).toBe(1);
+    expect(await prisma.auditLog.count({ where: { action: "Added to a class" } })).toBe(1);
+    expect(await findPeopleForClass(event.id, "rosa")).toEqual([]);
+    expect((await setClassMember(event.id, boss.id, true)).ok).toBe(false);
+
+    await fx.signInAs(person);
+    await expect(findPeopleForClass(event.id, "rosa")).rejects.toThrow();
+    await expect(setClassMember(event.id, person.id, false)).rejects.toThrow();
+    await expect(announcementReach(say(event.id))).rejects.toThrow();
+    await prisma.scheduleEvent.delete({ where: { id: event.id } });
+    expect(await prisma.classMember.count()).toBe(0);
   });
 });
 

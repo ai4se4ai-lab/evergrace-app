@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 
 import { ACCESS_LEVELS, INTENSITIES, STANCES } from "./domain";
+import { containing } from "./utils";
 
 /** Library filters, sorting and paging (docs/specs CAT-1). Pure. */
 
@@ -71,7 +72,7 @@ export function toWhere(filters: CatalogFilters): Prisma.VideoWhereInput {
   if (filters.access) and.push({ access: filters.access });
   if (filters.length) and.push({ duration: DURATION[filters.length] });
   if (filters.q) {
-    const contains = { contains: filters.q, mode: "insensitive" as const };
+    const contains = containing(filters.q);
     and.push({
       OR: [
         { title: contains },
