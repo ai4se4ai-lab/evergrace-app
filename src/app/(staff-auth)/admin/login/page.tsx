@@ -23,7 +23,7 @@ export default async function AdminLoginPage({
   searchParams: Promise<{ next?: string }>;
 }) {
   const [viewer, { next }] = await Promise.all([getViewer(), searchParams]);
-  if (viewer?.role === "ADMIN") redirect("/admin/reports");
+  if (viewer?.role === "ADMIN") redirect("/admin");
 
   return (
     <main className="mx-auto max-w-[520px] px-7 pb-[90px] pt-16">

@@ -6,12 +6,14 @@ import "@fontsource-variable/public-sans/index.css";
 import "@fontsource-variable/public-sans/wght-italic.css";
 import "./globals.css";
 
-import { AppProviders, Slot } from "@/components/app-providers";
+import { AppProviders } from "@/components/app-providers";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { AppFrame } from "@/components/workspace/app-frame";
 import { getViewer } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { PREFERENCES_COOKIE, parsePreferences } from "@/lib/preferences";
+import { SIDEBAR_COOKIE } from "@/lib/sidebar";
 
 export const metadata: Metadata = {
   title: {
@@ -61,6 +63,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       data-theme-pref={preferences.theme}
       data-contrast={preferences.highContrast ? "high" : "normal"}
       data-text-size={preferences.textSize}
+      data-scroll-behavior="smooth"
       suppressHydrationWarning
     >
       <head>
@@ -74,11 +77,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           >
             Skip to main content
           </a>
-          <SiteHeader viewer={viewer} />
-          <div id="main">
-            <Slot>{children}</Slot>
-          </div>
-          <SiteFooter />
+          <AppFrame
+            viewer={viewer}
+            initiallyFolded={store.get(SIDEBAR_COOKIE)?.value === "folded"}
+            header={<SiteHeader viewer={viewer} />}
+            footer={<SiteFooter />}
+          >
+            {children}
+          </AppFrame>
         </AppProviders>
       </body>
     </html>

@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 
-import { SubTabs } from "@/components/admin/admin-tabs";
+import { SubTabs } from "@/components/admin/sub-tabs";
 
 export function ContentSubTabs({
   counts,
@@ -20,6 +20,7 @@ export function ContentSubTabs({
 
   return (
     <SubTabs
+      label="Content sections"
       tabs={tabs.map((tab) => ({ ...tab, active: pathname.startsWith(tab.href) }))}
     />
   );

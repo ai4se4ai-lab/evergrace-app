@@ -87,12 +87,14 @@ test.describe("signed in as staff", () => {
     await signIn(page);
   });
 
-  test("every admin section is reachable from the tab bar", async ({ page }) => {
+  test("every admin section is reachable from the sidebar", async ({ page }) => {
     // Scoped to the admin nav: an unscoped "Content" also matches the
     // "Skip to main content" link.
     const nav = page.getByRole("navigation", { name: "Admin sections" });
 
     for (const [label, url] of [
+      ["Overview", /\/admin$/],
+      ["Calendar", /\/admin\/calendar/],
       ["Videos", /\/admin\/videos/],
       ["Members", /\/admin\/users/],
       ["Content", /\/admin\/content/],

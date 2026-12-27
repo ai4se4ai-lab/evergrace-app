@@ -64,6 +64,11 @@ export function streakFromDays(days: string[], today: string): number {
   return streak;
 }
 
+/** "Dec 20" */
+const shortDay = (day: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+/** Totals for each seven days up to today, named by the day they began. */
 export function weeklyMinutes(
   rows: { day: string; seconds: number }[],
   today: string,
@@ -75,6 +80,12 @@ export function weeklyMinutes(
     const seconds = rows
       .filter((row) => row.day >= start && row.day <= end)
       .reduce((sum, row) => sum + row.seconds, 0);
-    return { week: `W${index + 1}`, minutes: Math.round(seconds / 60) };
+    return { week: shortDay(start), minutes: Math.round(seconds / 60) };
   });
+}
+
+/** This week's minutes against last week's, in words. */
+export function change(now: number, before: number): string {
+  if (now === before) return now === 0 ? "None last week either" : "The same as last week";
+  return `${Math.abs(now - before).toLocaleString("en-US")} ${now > before ? "more" : "fewer"} than last week`;
 }

@@ -2,6 +2,7 @@ import { PDFDocument } from "pdf-lib";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as admin from "@/actions/admin";
+import * as calendar from "@/actions/admin-calendar";
 import * as content from "@/actions/admin-content";
 import * as people from "@/actions/admin-people";
 import * as videos from "@/actions/admin-video";
@@ -10,8 +11,12 @@ import { POST as cron } from "@/app/api/cron/recompute-status/route";
 import { GET as feed } from "@/app/blog/feed.xml/route";
 import { GET as health } from "@/app/api/health/route";
 import { prisma } from "@/lib/db";
+import { getAdminOverview } from "@/lib/overview";
 import { getMemberDetail, getReportSummary, getRoster, getVideoForEdit } from "@/lib/queries";
+import { getComingUp, getSchedule } from "@/lib/schedule";
+import { quickSearch } from "@/lib/search";
 import { pruneExpired } from "@/lib/worker";
+import { getViewer } from "@/lib/auth";
 import * as fx from "../setup/fixtures";
 
 beforeEach(async () => {
@@ -20,7 +25,7 @@ beforeEach(async () => {
 });
 
 describe("every staff action refuses everyone else", () => {
-  const actions = { ...admin, ...content, ...people, ...videos } as Record<string, (...args: unknown[]) => Promise<unknown>>;
+  const actions = { ...admin, ...calendar, ...content, ...people, ...videos } as Record<string, (...args: unknown[]) => Promise<unknown>>;
 
   it.each(Object.keys(actions))("%s", async (name) => {
     await fx.signInAs(null);
@@ -37,6 +42,16 @@ describe("ADM-1 exports", () => {
     });
     return response;
   };
+
+  it("limits the video list by status, and refuses a status that doesn’t exist", async () => {
+    await fx.video({ title: "Out now", status: "PUBLISHED" });
+    await fx.video({ title: "Not yet", status: "DRAFT" });
+    const csv = await (await get("videos", "format=csv&status=DRAFT")).text();
+    expect(csv).toContain("Not yet");
+    expect(csv).not.toContain("Out now");
+    expect((await get("videos", "status=NOPE")).status).toBe(400);
+    expect((await get("members", "status=DRAFT")).status).toBe(400);
+  });
 
   it("matches the filtered view, in CSV and PDF", async () => {
     await fx.member({ name: "Margaret Ellison", plan: "PREMIUM" });
@@ -316,5 +331,112 @@ describe("operations", () => {
     const response = await health();
     query.mockRestore();
     expect([response.status, await response.text()]).toEqual([503, '{"ok":false}']);
+  });
+});
+
+describe("the console overview", () => {
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
+
+  it("counts the same members as the lists it links to", async () => {
+    await fx.member({ name: "Regular", plan: "PREMIUM" });
+    await fx.member({ name: "Gone", lastActiveAt: daysAgo(400), createdAt: daysAgo(500) });
+    const { members } = await getAdminOverview();
+    expect(members).toMatchObject({ total: 2, joined30: 1, active7: 1, byPlan: { BASIC: 1, MEMBER: 0, PREMIUM: 1 } });
+    for (const status of ["ACTIVE", "AT_RISK", "INACTIVE"] as const) {
+      expect((await getRoster({ status })).length, status).toBe(members.byStatus[status]);
+    }
+    expect((await getRoster({ status: "INACTIVE" })).map((row) => row.name)).toEqual(["Gone"]);
+  });
+
+  it("adds up practice by members, not staff", async () => {
+    const video = await fx.video();
+    const day = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
+    for (const person of [await fx.member(), await fx.member(), await fx.staff()]) {
+      await prisma.practiceDay.create({ data: { userId: person.id, videoId: video.id, day, seconds: 600 } });
+    }
+    const { weekly, topVideos } = await getAdminOverview();
+    expect(weekly.at(-1)!.minutes).toBe(20);
+    expect(topVideos).toEqual([{ id: video.id, title: video.title, minutes: 20 }]);
+  });
+});
+
+describe("quick search", () => {
+  const find = async (user: { id: string }, inConsole: boolean) => {
+    await fx.signInAs(user);
+    const groups = await quickSearch((await getViewer())!, "willow", inConsole);
+    return Object.fromEntries(groups.map((group) => [group.label, group.hits.map((hit) => hit.label)]));
+  };
+
+  it("shows people and drafts to staff in the console, and to nobody else", async () => {
+    const person = await fx.member({ name: "Willow Reed" });
+    await fx.video({ title: "Willow in the wind", status: "PUBLISHED" });
+    await fx.video({ title: "Willow draft", status: "DRAFT" });
+    const publicOnly = { Videos: ["Willow in the wind"] };
+    expect(await find(person, true)).toEqual(publicOnly);
+    const staff = await fx.staff();
+    expect(await find(staff, false)).toEqual(publicOnly);
+    expect(await find(staff, true)).toEqual({
+      Members: ["Willow Reed"],
+      Videos: ["Willow draft", "Willow in the wind"],
+    });
+  });
+});
+
+describe("the calendar", () => {
+  const once = {
+    kind: "CLASS", title: "Willow class", startsOn: "2026-12-07", endsOn: "2026-12-07", startMinute: 540, endMinute: 600, everyWeeks: 0,
+  };
+  const weekly = { ...once, everyWeeks: 1, weekdays: [0, 2], repeatUntil: "2026-12-31" };
+
+  it("saves, changes and deletes, and logs each", async () => {
+    const master = await fx.master("Ken Ryu");
+    expect(await calendar.saveScheduleEvent({ ...once, masterId: master.id })).toMatchObject({ ok: true });
+    const [saved] = await getSchedule();
+    expect(saved).toMatchObject({ title: "Willow class", startsOn: "2026-12-07", startMinute: 540, masterName: "Ken Ryu", weekdays: [] });
+
+    await calendar.saveScheduleEvent({ ...saved, startsOn: "2026-12-08", endsOn: "2026-12-08" });
+    expect((await getSchedule()).map(({ startsOn }) => startsOn)).toEqual(["2026-12-08"]);
+    // An instructor leaving does not take the class with them.
+    await prisma.master.delete({ where: { id: master.id } });
+    expect((await getSchedule())[0].masterName).toBeNull();
+
+    expect(await calendar.deleteScheduleEvent(saved.id)).toMatchObject({ ok: true });
+    expect(await getSchedule()).toEqual([]);
+    expect((await calendar.saveScheduleEvent({ ...saved, masterId: null })).ok).toBe(false);
+    expect((await prisma.auditLog.findMany()).map(({ action }) => action).sort()).toEqual([
+      "Added to the calendar", "Changed the calendar", "Removed from the calendar",
+    ]);
+  });
+
+  it("calls off one day of a repeating class only", async () => {
+    await calendar.saveScheduleEvent(weekly);
+    const [{ id }] = await getSchedule();
+    await calendar.skipScheduleDay(id, "2026-12-09");
+    await calendar.skipScheduleDay(id, "2026-12-09");
+    expect((await getSchedule())[0].skipped).toEqual(["2026-12-09"]);
+    expect((await getComingUp("2026-12-07")).map(({ day }) => day)).toEqual(["2026-12-07", "2026-12-14", "2026-12-16", "2026-12-21"]);
+    expect((await calendar.skipScheduleDay(id, "soon")).ok).toBe(false);
+  });
+
+  it.each([
+    ["ends before it starts", { ...once, endMinute: 500 }, /after the start/],
+    ["has no end time", { ...once, endMinute: null }, /both/],
+    ["lasts less than a day", { ...once, startMinute: null, endMinute: null, endsOn: "2026-12-01" }, /last day/],
+    ["repeats on no day", { ...weekly, weekdays: [] }, /at least one day/],
+    ["stops before it starts", { ...weekly, repeatUntil: "2026-01-01" }, /stop repeating/],
+    ["falls on no real day", { ...once, startsOn: "2026-02-30" }, /Choose a day/],
+    ["names an unknown instructor", { ...once, masterId: "nope" }, /instructor/],
+  ])("refuses something that %s", async (_, input, reason) => {
+    const result = await calendar.saveScheduleEvent(input);
+    expect(result.ok).toBe(false);
+    expect(result.message).toMatch(reason);
+    expect(await getSchedule()).toEqual([]);
+  });
+
+  it("is searched by staff in the console only", async () => {
+    await calendar.saveScheduleEvent(once);
+    const viewer = (await getViewer())!;
+    expect((await quickSearch(viewer, "willow", true)).map(({ label }) => label)).toEqual(["Calendar"]);
+    expect(await quickSearch(viewer, "willow", false)).toEqual([]);
   });
 });

@@ -128,9 +128,9 @@ test.describe("staff", () => {
     await expect(page.getByText("still on your computer")).toHaveCount(0);
     await expect(editor(page)).not.toHaveValue(/wall\.png|cover\.png/);
     await expect(preview(page).getByRole("table")).toBeVisible();
-    // Nothing in the preview stretches the page past its footer.
+    // Nothing in the preview stretches the page past its content.
     expect(
-      await page.evaluate(() => document.documentElement.scrollHeight - (document.querySelector("footer")!.getBoundingClientRect().bottom + scrollY)),
+      await page.evaluate(() => document.documentElement.scrollHeight - (document.querySelector("#main")!.getBoundingClientRect().bottom + scrollY)),
     ).toBeLessThanOrEqual(1);
     await audit(page);
 

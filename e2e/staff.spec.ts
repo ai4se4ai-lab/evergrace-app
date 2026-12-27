@@ -166,7 +166,7 @@ test("a colleague is invited, sets and resets a password, and is removed", async
     await colleague.getByLabel("New password").fill(password);
     await colleague.getByLabel("Type it again").fill(password);
     await colleague.locator("form").getByRole("button").click();
-    await expect(colleague).toHaveURL(/\/admin\/reports/);
+    await expect(colleague).toHaveURL(/\/admin$/);
   };
   await setPassword(/invited/, "first-long-password");
 

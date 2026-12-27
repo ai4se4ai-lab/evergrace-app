@@ -21,7 +21,7 @@ export default async function LoginPage({
 }) {
   const [viewer, { error, next: rawNext }] = await Promise.all([getViewer(), searchParams]);
   const next = safePath(rawNext) ?? undefined;
-  if (viewer) redirect(next ?? (viewer.role === "ADMIN" ? "/admin/reports" : "/dashboard"));
+  if (viewer) redirect(next ?? (viewer.role === "ADMIN" ? "/admin" : "/dashboard"));
 
   return (
     <main className="mx-auto max-w-[520px] px-7 pb-[90px] pt-16">

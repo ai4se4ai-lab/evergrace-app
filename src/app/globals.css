@@ -110,6 +110,9 @@ body { overflow-wrap: break-word; }
 
 html {
   -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+  /* A section jumped to must not hide under the top bar. */
+  scroll-padding-top: 96px;
 }
 
 body {
@@ -406,6 +409,40 @@ input[type="range"]::-moz-range-thumb {
 
 .animate-fadeup {
   animation: fadeup 0.22s ease;
+}
+
+/* The workspace: each page settles in while the sidebar and top bar stay put. */
+@keyframes page {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+@keyframes fade {
+  from { opacity: 0; }
+}
+
+@keyframes drawer {
+  from { transform: translateX(-100%); }
+}
+
+@keyframes nav-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(0.92); }
+}
+
+.animate-page { animation: page 0.24s ease-out; }
+.animate-fade { animation: fade 0.18s ease-out; }
+.animate-drawer { animation: drawer 0.22s ease-out; }
+
+/* Waits a moment, so a page that opens at once never flashes it. */
+.nav-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 80;
+  height: 4px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  animation: nav-progress 6s 0.12s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
 }
 
 /* Theme change: the new colors open from the button (src/lib/theme-reveal.ts),

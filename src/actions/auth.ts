@@ -109,7 +109,7 @@ export async function adminSignIn(
 
   await createSession(result.userId);
   const next = safePath(String(formData.get("next") ?? ""));
-  redirect(next?.startsWith("/admin/") ? next : "/admin/reports");
+  redirect(next?.startsWith("/admin/") ? next : "/admin");
 }
 
 /** The answer is the same whether or not the address belongs to staff. */
@@ -162,7 +162,7 @@ export async function setStaffPassword(
   }
   const done = await redeemStaffToken(String(formData.get("token") ?? ""), parsed.data);
   if (!done) return { ok: false, message: "That link has expired or was already used. Ask for a new one." };
-  redirect("/admin/reports");
+  redirect("/admin");
 }
 
 export async function signOut(): Promise<void> {

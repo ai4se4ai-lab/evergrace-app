@@ -157,13 +157,13 @@ describe("AUT-4 staff accounts", () => {
     expect(invite.ok).toBe(true);
 
     const set = fx.form({ token: tokenIn(invite.devUrl), password: PASSWORD, confirm: PASSWORD });
-    expect(await fx.redirectOf(auth.setStaffPassword(null, set))).toBe("/admin/reports");
+    expect(await fx.redirectOf(auth.setStaffPassword(null, set))).toBe("/admin");
     expect(await auth.setStaffPassword(null, set)).toMatchObject({ ok: false });
 
     const signIn = (next: string) =>
       auth.adminSignIn(null, fx.form({ email: "new@work.example", password: PASSWORD, next }));
     expect(await fx.redirectOf(signIn("/admin/videos"))).toBe("/admin/videos");
-    expect(await fx.redirectOf(signIn("//evil.example"))).toBe("/admin/reports");
+    expect(await fx.redirectOf(signIn("//evil.example"))).toBe("/admin");
   });
 
   it("refuses a short or mistyped password", async () => {

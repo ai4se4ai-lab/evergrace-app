@@ -37,7 +37,7 @@ const td = "border-b border-line px-3 py-3.5 align-middle";
  * by Server Actions; moving a video into PUBLISHED fans out notifications, and
  * the result message reports how many members were told.
  */
-export function CatalogTable({ rows }: { rows: Row[] }) {
+export function CatalogTable({ rows, filtered = false }: { rows: Row[]; filtered?: boolean }) {
   const router = useRouter();
   const [message, setMessage] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -114,12 +114,12 @@ export function CatalogTable({ rows }: { rows: Row[] }) {
             {rows.length === 0 ? (
               <tr>
                 <td className={td} colSpan={7}>
-                  No videos yet. Use “Upload video” to add the first one.
+                  {filtered ? "No videos have this status." : "No videos yet. Use “Upload video” to add the first one."}
                 </td>
               </tr>
             ) : (
               rows.map((row) => (
-                <tr key={row.id}>
+                <tr key={row.id} className="transition-colors hover:bg-accent-soft/40">
                   <td className={td}>
                     <Link
                       href={`/admin/videos/${row.id}`}
@@ -154,11 +154,13 @@ export function CatalogTable({ rows }: { rows: Row[] }) {
                   </td>
                   <td className={td}>
                     <div className="flex items-center gap-2.5">
-                      <VideoStatusBadge status={row.status} />
                       {row.status === "PROCESSING" || row.status === "FAILED" ? (
-                        <span className="text-[0.92em] text-muted">
-                          {row.status === "FAILED" ? (row.mediaError ?? "Open it to try again.") : null}
-                        </span>
+                        <>
+                          <VideoStatusBadge status={row.status} />
+                          {row.status === "FAILED" ? (
+                            <span className="text-[0.92em] text-muted">{row.mediaError ?? "Open it to try again."}</span>
+                          ) : null}
+                        </>
                       ) : (
                         <>
                       <label className="sr-only" htmlFor={`status-${row.id}`}>

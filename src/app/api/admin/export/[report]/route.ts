@@ -7,7 +7,7 @@ import { getAdminCatalog, getRoster, type RosterRow } from "@/lib/queries";
 import { toCsv, toPdf, type Report } from "@/lib/reports";
 import { filterNote } from "@/lib/roster";
 import { stripEmpty } from "@/lib/search-params";
-import { rosterFilterSchema } from "@/lib/validation";
+import { rosterFilterSchema, videoFilterSchema } from "@/lib/validation";
 
 type Build = (params: Record<string, string>) => Promise<Report>;
 
@@ -41,12 +41,13 @@ const reports: Record<string, Build> = {
       ]),
     };
   },
-  async videos() {
+  async videos(params) {
+    const filter = videoFilterSchema.parse(params);
     return {
       title: "Video Catalog",
-      note: " · All videos",
+      note: filter.status ? ` · Status ${STATUS_LABEL[filter.status]}` : " · All videos",
       headers: ["Title", "Category", "Master", "Level", "Duration", "Access level", "Status"],
-      rows: (await getAdminCatalog()).map((row) => [
+      rows: (await getAdminCatalog(filter)).map((row) => [
         row.title, row.categoryName, row.masterName ?? "—", row.levelName ?? "—",
         row.durationLabel, ACCESS_LABEL[row.access], STATUS_LABEL[row.status],
       ]),
@@ -63,7 +64,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!Object.hasOwn(reports, name) || !["pdf", "csv"].includes(format)) {
     return NextResponse.json({ error: "Unknown report" }, { status: 404 });
   }
-  if (!rosterFilterSchema.safeParse(filters).success) {
+  if (!(name === "videos" ? videoFilterSchema : rosterFilterSchema).safeParse(filters).success) {
     return NextResponse.json({ error: "Invalid filter" }, { status: 400 });
   }
   const report = await reports[name](filters);

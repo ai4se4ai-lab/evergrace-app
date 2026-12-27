@@ -75,6 +75,20 @@ rather than fixed pixels.
 | Borders | 2px throughout — legible at low contrast sensitivity |
 | Content width | `max-w-shell` (1180px), `max-w-prose` (68ch) |
 
+## The workspace
+
+Signed-in people see every page except the front page inside `AppFrame`
+(`src/components/workspace/`): a sidebar, a top bar and quick search that stay in
+place while the content changes. Visitors get the public header and footer.
+
+- [`src/lib/navigation.ts`](../src/lib/navigation.ts) is the one list of pages. The
+  sidebar, console headings, trail and quick search all read it, so a new page is
+  added there once.
+- The sidebar takes about 270px from 1024px up, so three-column grids inside the
+  workspace start at `xl`, not `lg`.
+- There is no `loading.tsx`: streaming sends 200 before a missing page can answer
+  404. `NavProgress` shows a bar at the top instead.
+
 ## Components
 
 `src/components/ui/` holds the primitives; the spec calls for shadcn/ui, and
@@ -86,7 +100,8 @@ generator step. See [SPEC_COMPLIANCE.md](./SPEC_COMPLIANCE.md).
 |---|---|
 | `Button` / `ButtonLink` | Variants `primary` `outline` `ghost` `dark` `danger`; sizes `sm` `md` `lg` `hero`, all ≥44px |
 | `AccessBadge` etc. | Tier, status, plan, and member-status pills. **Always paired with text**, never colour alone. |
-| `Card`, `StatCard`, `SectionHeading` | Layout shells |
+| `Card`, `StatCard`, `SectionHeading` | Layout shells. `StatCard` takes an icon, a comparison and a link |
+| `Meter`, `Avatar` | A linked bar with its number written out; decorative initials |
 | `Field`, `Input`, `Select`, `Textarea` | Labelled controls with error and hint slots |
 | `PlaceholderArt` | The prototype's 45° hatch, for where photography will go |
 
@@ -102,8 +117,8 @@ axis labels; none relies on colour alone to convey which series is which.
 
 ## Motion
 
-Two keyframes from the prototype — `fadeup` (panels, modals) and `pop` (the
-check-in success tick). A global `prefers-reduced-motion` block collapses all
+`fadeup` (panels, modals) and `pop` (the check-in success tick) come from the
+prototype; `page`, `drawer`, `fade` and `nav-progress` belong to the workspace. A global `prefers-reduced-motion` block collapses all
 animation and transition durations to ~0, and the carousel additionally checks
 the same query to disable autoplay outright rather than merely animating faster.
 

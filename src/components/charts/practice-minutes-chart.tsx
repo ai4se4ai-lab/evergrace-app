@@ -10,14 +10,16 @@ import {
   YAxis,
 } from "recharts";
 
-/** Weekly practice minutes over the last 8 ISO weeks (spec §6.4). */
+/** Practice minutes for each of the last 8 weeks (spec §6.4). */
 export function PracticeMinutesChart({
   data,
 }: {
   data: { week: string; minutes: number }[];
 }) {
   return (
-    <div className="h-[260px] w-full">
+    // Fills a taller card; the inner box keeps the chart from pushing its own height up.
+    <div className="relative min-h-[260px] w-full flex-1">
+      <div className="absolute inset-0">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 10, right: 10, bottom: 0, left: 0 }}>
           <CartesianGrid stroke="var(--line)" strokeDasharray="4 6" vertical={false} />
@@ -41,6 +43,7 @@ export function PracticeMinutesChart({
               borderRadius: 12,
               color: "var(--fg)",
             }}
+            labelFormatter={(week) => `Week from ${week}`}
             formatter={(value: number) => [`${value} min`, "Practice"]}
           />
           <Area
@@ -55,6 +58,7 @@ export function PracticeMinutesChart({
           />
         </AreaChart>
       </ResponsiveContainer>
+      </div>
     </div>
   );
 }

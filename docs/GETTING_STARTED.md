@@ -64,7 +64,7 @@ or `SEED=always docker compose up`. Running it again changes nobody's plan. Set
    `BILLING_TEST_MODE=true`, and nothing is charged.
 4. **`/dashboard`** as that member: follow *Breathing*.
 5. **`/admin/videos/upload`** in another browser: upload a clip in *Breathing*. When processing ends, the member's bell changes without a reload.
-6. **`/admin/reports`**: filter the roster, then download it as PDF or CSV.
+6. **`/admin`**: the staff overview. Press Ctrl K to search. Then **`/admin/reports`**: filter the roster, then download it as PDF or CSV.
 
 ## Commands
 

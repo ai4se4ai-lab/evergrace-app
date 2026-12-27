@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { Avatar } from "@/components/ui/avatar";
 import { MemberStatusBadge, PlanBadge } from "@/components/ui/badge";
 import { lastActiveLabel, TRACK_LABEL } from "@/lib/domain";
 import type { RosterRow } from "@/lib/queries";
@@ -62,14 +63,17 @@ export function RosterTable({
             </tr>
           ) : (
             rows.map((row) => (
-              <tr key={row.id}>
+              <tr key={row.id} className="transition-colors hover:bg-accent-soft/40">
                 <td className={td}>
-                  <Link
-                    href={`/admin/users/${row.id}`}
-                    className="font-bold text-accent-dark underline underline-offset-2"
-                  >
-                    {row.name}
-                  </Link>
+                  <span className="flex items-center gap-3">
+                    <Avatar name={row.name} />
+                    <Link
+                      href={`/admin/users/${row.id}`}
+                      className="font-bold text-accent-dark underline underline-offset-2"
+                    >
+                      {row.name}
+                    </Link>
+                  </span>
                 </td>
                 <td className={td}>{row.age ?? "—"}</td>
                 <td className={td}>{row.track ? TRACK_LABEL[row.track] : "—"}</td>

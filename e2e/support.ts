@@ -46,7 +46,7 @@ export async function signInStaff(page: Page, email = ADMIN_EMAIL, password = AD
   await page.getByLabel("Work email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in to admin" }).click();
-  await expect(page).toHaveURL(/\/admin\/reports/);
+  await expect(page).toHaveURL(/\/admin$/);
 }
 
 type Answers = { mobility?: string; surgery?: string; dizzy?: string; joints?: string };

@@ -26,6 +26,7 @@ Tokens are single-use with a 20-minute expiry. Only a SHA-256 hash is stored.
 
 | Route | Method | Notes |
 |---|---|---|
+| `/api/search?q=&area=` | GET | Quick search: `{ groups }`. 401 signed out. Members and drafts only for staff with `area=admin` |
 | `/api/notifications` | GET | `{ items, unread }` |
 | `/api/notifications` | PATCH | `{ id }` marks one read; no id marks all. Returns the fresh list |
 | `/api/notifications/stream` | GET | Server-sent events; `update` means "fetch the list again" |
@@ -67,6 +68,7 @@ as a member.
 |---|---|
 | [`admin.ts`](../src/actions/admin.ts) | `setVideoAccess`, `setVideoStatus`, `requestUploadTarget`, `createVideo`, `retryProcessing`, `saveLevel`, `deleteLevel`, `reorderLevels` |
 | [`admin-video.ts`](../src/actions/admin-video.ts) | `updateVideo`, `deleteVideo`; save, move and delete for chapters and lessons; `saveTranscript` |
+| [`admin-calendar.ts`](../src/actions/admin-calendar.ts) | `saveScheduleEvent`, `skipScheduleDay`, `deleteScheduleEvent` |
 | [`admin-content.ts`](../src/actions/admin-content.ts) | Save and delete for categories, masters, posts and team; `reorderTeam` |
 | [`admin-people.ts`](../src/actions/admin-people.ts) | `setMemberPlan`, `setMemberSuspended`, `inviteStaff`, `cancelInvite`, `removeStaff`, `sendAnnouncement`, `retryDelivery` |
 

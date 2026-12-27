@@ -66,7 +66,7 @@ export function NotificationBell() {
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
-        className="relative flex h-[52px] w-[52px] items-center justify-center rounded-xl border-2 border-line text-fg hover:bg-accent-soft"
+        className="relative flex h-[52px] w-[52px] flex-none items-center justify-center rounded-xl border-2 border-line text-fg hover:bg-accent-soft"
       >
         <BellIcon />
         <span className="sr-only">{unread > 0 ? `Notifications (${unread} unread)` : "Notifications"}</span>

@@ -27,6 +27,10 @@ export type Track = (typeof TRACKS)[number];
 export const MEMBER_STATUSES = ["ACTIVE", "AT_RISK", "INACTIVE"] as const;
 export type MemberStatus = (typeof MEMBER_STATUSES)[number];
 
+export const EVENT_KINDS = ["CLASS", "EVENT"] as const;
+export type EventKind = (typeof EVENT_KINDS)[number];
+export const EVENT_KIND_LABEL: Record<EventKind, string> = { CLASS: "Class", EVENT: "Event" };
+
 export const ROLES = ["MEMBER", "ADMIN"] as const;
 export type Role = (typeof ROLES)[number];
 

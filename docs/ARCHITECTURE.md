@@ -59,7 +59,7 @@ Authenticated:
 | `/dashboard` | Signed-in member |
 | `/account`, `/account/confirm` | Signed-in member |
 | `/notifications` | Signed-in member |
-| `/admin/reports` | `role = ADMIN` |
+| `/admin`, `/admin/reports`, `/admin/calendar` | `role = ADMIN` |
 | `/admin/users`, `/admin/users/[userId]` | `role = ADMIN` |
 | `/admin/videos`, `/admin/videos/[videoId]` (+ `/upload`, `/levels`) | `role = ADMIN` |
 | `/admin/content/{blog,team,categories,masters}` | `role = ADMIN` |

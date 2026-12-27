@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { creditedSeconds, localDay, normalizeTimezone, streakFromDays, weeklyMinutes } from "./practice";
+import { change, creditedSeconds, localDay, normalizeTimezone, streakFromDays, weeklyMinutes } from "./practice";
 
 const t = (s: string) => new Date(s);
 
@@ -51,8 +51,15 @@ describe("PRA-2 days belong to the member's time zone", () => {
       "2026-03-03",
     );
     expect(weeks).toHaveLength(8);
-    expect(weeks[7].minutes).toBe(11);
+    expect(weeks[7]).toEqual({ week: "Feb 25", minutes: 11 });
     expect(weeks[6].minutes).toBe(2);
     expect(weeks.reduce((sum, w) => sum + w.minutes, 0)).toBe(13);
   });
+});
+
+it("compares this week with last week in words", () => {
+  expect(change(30, 10)).toBe("20 more than last week");
+  expect(change(10, 30)).toBe("20 fewer than last week");
+  expect(change(10, 10)).toBe("The same as last week");
+  expect(change(0, 0)).toBe("None last week either");
 });

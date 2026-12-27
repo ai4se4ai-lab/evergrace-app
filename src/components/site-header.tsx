@@ -46,7 +46,7 @@ export function SiteHeader({ viewer }: { viewer: Viewer | null }) {
         ) : null}
         {isAdmin ? (
           <Link
-            href="/admin/reports"
+            href="/admin"
             className="min-h-touch rounded-control px-3 py-3 font-semibold md:px-4 hover:bg-accent-soft"
           >
             Admin

@@ -13,14 +13,16 @@ import type { Preferences } from "@/lib/validation";
 const TEXT_SIZES: Preferences["textSize"][] = ["16", "20", "24"];
 
 /** The global accessibility panel from spec §7. */
-export function AccessibilityPanel() {
+export function AccessibilityPanel({ compact = false }: { compact?: boolean }) {
   const { preferences, update } = usePreferences();
 
   return (
     <Popover.Root>
-      <Popover.Trigger className={buttonClass("primary", "md")}>
+      <Popover.Trigger
+        className={buttonClass("primary", "md", compact ? "h-[52px] flex-none px-3 py-0 min-[1400px]:px-[22px]" : undefined)}
+      >
         <AccessibilityIcon />
-        Accessibility
+        <span className={cn(compact && "sr-only min-[1400px]:not-sr-only")}>Accessibility</span>
       </Popover.Trigger>
 
       <Popover.Portal>

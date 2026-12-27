@@ -19,6 +19,6 @@ export async function GET(request: NextRequest) {
   if (!result) return go("/login?error=expired");
 
   const { viewer, redirectTo } = result;
-  const home = viewer.role === "ADMIN" ? "/admin/reports" : viewer.track ? "/dashboard" : "/onboarding";
+  const home = viewer.role === "ADMIN" ? "/admin" : viewer.track ? "/dashboard" : "/onboarding";
   return go(redirectTo ?? home);
 }

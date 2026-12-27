@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/utils";
@@ -5,7 +6,7 @@ import { cn } from "@/lib/utils";
 export function Card({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
-      className={cn("rounded-[20px] border-2 border-line bg-surface p-7", className)}
+      className={cn("rounded-[20px] border-2 border-line bg-surface p-5 sm:p-7", className)}
       {...props}
     />
   );
@@ -15,19 +16,42 @@ export function StatCard({
   label,
   value,
   unit,
+  hint,
+  icon,
+  href,
 }: {
   label: string;
   value: string | number;
   unit?: string;
+  /** What to make of the number, such as how it compares with last week. */
+  hint?: string;
+  icon?: React.ReactNode;
+  /** Where the number comes from. Makes the whole card a link. */
+  href?: string;
 }) {
-  return (
-    <div className="rounded-[18px] border-2 border-line bg-surface p-6">
-      <div className="mb-2 font-semibold text-muted">{label}</div>
-      <div className="flex items-baseline gap-2">
-        <span className="text-[2.8em] font-bold leading-none text-accent">{value}</span>
-        {unit ? <span className="text-[1.05em] text-muted">{unit}</span> : null}
+  const body = (
+    <>
+      <div className={cn("mb-2 font-semibold text-muted", icon ? "pr-11" : null)}>{label}</div>
+      {icon ? (
+        <span className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-control bg-accent-soft text-accent-dark">
+          {icon}
+        </span>
+      ) : null}
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <span className="font-display text-[2.4em] font-bold leading-none">{value}</span>
+        {unit ? <span className="text-muted">{unit}</span> : null}
       </div>
-    </div>
+      {hint ? <p className="m-0 mt-2 text-[0.95em] text-muted">{hint}</p> : null}
+    </>
+  );
+  const box = "relative block rounded-[18px] border-2 border-line bg-surface p-5 text-fg";
+
+  return href ? (
+    <Link href={href} className={cn(box, "transition-colors hover:border-accent")}>
+      {body}
+    </Link>
+  ) : (
+    <div className={box}>{body}</div>
   );
 }
 

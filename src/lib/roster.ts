@@ -1,4 +1,4 @@
-import { PLAN_LABEL, TRACK_LABEL } from "./domain";
+import { MEMBER_STATUS_LABEL, PLAN_LABEL, TRACK_LABEL } from "./domain";
 import type { RosterFilter } from "./validation";
 
 /** Turns a filter back into a query string for export links. */
@@ -9,6 +9,7 @@ export function filterQuery(filter: RosterFilter): string {
   if (filter.plan) params.set("plan", filter.plan);
   if (filter.ageMin !== undefined) params.set("ageMin", String(filter.ageMin));
   if (filter.ageMax !== undefined) params.set("ageMax", String(filter.ageMax));
+  if (filter.status) params.set("status", filter.status);
   return params.toString();
 }
 
@@ -21,5 +22,6 @@ export function filterNote(filter: RosterFilter): string {
   if (filter.ageMin !== undefined || filter.ageMax !== undefined) {
     parts.push(`age ${filter.ageMin ?? 0}–${filter.ageMax ?? "∞"}`);
   }
+  if (filter.status) parts.push(`status ${MEMBER_STATUS_LABEL[filter.status]}`);
   return parts.length > 0 ? ` · Filtered by ${parts.join(", ")}` : " · All members";
 }

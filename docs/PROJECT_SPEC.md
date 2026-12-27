@@ -332,8 +332,9 @@ Notes:
 /api/notifications          → GET list, PATCH mark-read
 /api/progress                → PATCH video watch progress
 
-/admin                       → redirect to /admin/reports
+/admin                       → Overview (staff land here)
 /admin/reports                → Reports & Impact
+/admin/calendar               → Schedule of classes and events
 /admin/videos                → Catalog + Skill Levels sub-tabs
 /admin/videos/upload          → Upload flow (Mux direct upload)
 /admin/videos/levels           → Skill level builder

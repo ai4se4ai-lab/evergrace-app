@@ -599,6 +599,7 @@ async function main() {
     await seedMembers({ categoryByName, masterByName, levelByOrder, videoBySlug, flagshipId });
   }
   await seedMarketing();
+  await seedCalendar();
 
   console.log(`Done.
   Staff login:  ${adminEmail} (password: SEED_ADMIN_PASSWORD, or the default in .env.example)
@@ -845,6 +846,28 @@ async function seedMarketing() {
     };
     await prisma.blogPost.upsert({ where: { slug }, update: data, create: data });
   }
+}
+
+/** A few weeks of classes, so the calendar has something to show. Only when it is empty. */
+async function seedCalendar() {
+  if ((await prisma.scheduleEvent.count()) > 0) return;
+  const names = await prisma.master.findMany({ orderBy: { name: "asc" }, select: { id: true } });
+  const master = (index: number) => names[index % names.length]?.id ?? null;
+  const day = (offset: number) => new Date(`${new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)}T00:00:00Z`);
+  const weekly = (title: string, weekdays: number[], startMinute: number, endMinute: number, who: number, location: string) => ({
+    kind: "CLASS", title, weekdays, startMinute, endMinute, location, masterId: master(who),
+    everyWeeks: 1, startsOn: day(-28), endsOn: day(-28), repeatUntil: day(84),
+  });
+  await prisma.scheduleEvent.createMany({
+    data: [
+      weekly("Seated balance", [0, 2, 4], 600, 645, 0, "Main studio"),
+      weekly("Morning qigong", [1, 3], 540, 600, 1, "Garden room"),
+      weekly("Safe falls practice", [2], 615, 690, 2, "Main studio"),
+      weekly("Breathing circle", [3], 960, 1005, 1, "Online"),
+      { kind: "EVENT", title: "Open studio afternoon", startsOn: day(9), endsOn: day(9), startMinute: 780, endMinute: 960, location: "Main studio" },
+      { kind: "EVENT", title: "Instructor training", startsOn: day(16), endsOn: day(17), location: "Garden room" },
+    ],
+  });
 }
 
 main()

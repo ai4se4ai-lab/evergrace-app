@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
-import { PLANS, PLAN_LABEL, TRACKS, TRACK_LABEL } from "@/lib/domain";
+import { MEMBER_STATUSES, MEMBER_STATUS_LABEL, PLANS, PLAN_LABEL, TRACKS, TRACK_LABEL } from "@/lib/domain";
 import type { RosterFilter } from "@/lib/validation";
 
 /**
@@ -48,6 +48,17 @@ export function RosterFilters({
           {PLANS.map((plan) => (
             <option key={plan} value={plan}>
               {PLAN_LABEL[plan]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+
+      <Field label="Status" htmlFor="status" className="min-w-[150px]">
+        <Select id="status" name="status" defaultValue={filter.status ?? ""}>
+          <option value="">Any status</option>
+          {MEMBER_STATUSES.map((status) => (
+            <option key={status} value={status}>
+              {MEMBER_STATUS_LABEL[status]}
             </option>
           ))}
         </Select>

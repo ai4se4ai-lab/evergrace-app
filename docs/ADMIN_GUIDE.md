@@ -10,9 +10,11 @@ endpoint, so the UI is never the control.
 
 ## Sections
 
-| Tab | Route | Purpose |
+| Sidebar entry | Route | Purpose |
 |---|---|---|
+| Overview | `/admin` | Where staff land: what needs attention, key numbers, shortcuts, recent activity |
 | Reports & Impact | `/admin/reports` | KPIs, signups chart, filterable progress report, PDF and CSV |
+| Calendar | `/admin/calendar` | Classes and events by week, month, year or list |
 | Videos | `/admin/videos` | Catalog, per-video editor, upload, skill levels, PDF and CSV |
 | Members | `/admin/users` | Roster, filters, member detail and support, PDF and CSV |
 | Content | `/admin/content` | Journal posts, team, focus areas, instructors |
@@ -21,13 +23,25 @@ endpoint, so the UI is never the control.
 | Activity | `/admin/activity` | Who changed what; failed deliveries |
 | Settings | `/admin/settings` | Integration diagnostics, totals, docs index |
 
+Everything is in the sidebar, which folds to icons on wide screens and opens from
+**Menu** on small ones. **Ctrl K** (⌘K) opens quick search from any page: it finds
+members, videos (drafts too), posts and pages. **Create** in the top bar starts a
+video, post, announcement or invitation.
+
+## Overview
+
+Counts of members, weekly activity, practice time and paid plans, then **Needs
+attention**: failed videos, undelivered messages, drafts, members at risk, and
+payments that didn’t go through. Every number and row links to the list behind it,
+already filtered.
+
 ## Reports & Impact
 
 Four KPIs (total members, active this week, average progress, 30-day retention
 cohort), new-members-per-month for the last 8 months, and the member progress
 report.
 
-Filters — name, class/track, plan, age range — are a plain GET form, so the view
+Filters — name, class/track, plan, status, age range — are a plain GET form, so the view
 is a shareable URL. **PDF** and **CSV** download exactly the rows on screen; the PDF
 carries the confidentiality footer.
 
@@ -43,9 +57,29 @@ Suspending signs them out at once and deletes nothing. A paid Stripe plan must b
 cancelled in Stripe. Only members can delete their account. Health answers are
 personal data, so the panel carries the confidentiality notice.
 
+## Calendar
+
+`/admin/calendar` is the studio's schedule. Only staff see it; members do not.
+
+- **Views.** Week, Month, Year and List. The address keeps the view and date, so a screen
+  can be bookmarked or sent to a colleague. On a phone, a month shows a count for each day;
+  tap it for the list.
+- **Adding.** *Schedule*, or choose a day's number, or click an empty hour in the week view.
+- **Changing.** Choose an entry. One-off entries can also be dragged to another day, or in the
+  week view to another time.
+- **Repeats.** Every one to four weeks, on any weekdays, with an optional last date. A change
+  applies to every date. *Call off this day* removes a single one.
+- **Finding.** Show or hide classes and events, or search title, place, instructor and notes.
+- **Full screen.** The button or `F`; `Esc` leaves. Editing works there too.
+- **Keys.** Arrows move, `T` today, `W` `M` `Y` `L` change the view, `N` adds.
+
+Times are the studio's local time and are shown as entered to everyone. Every change is
+recorded under Activity.
+
 ## Videos
 
 ### Catalog
+The buttons above the table show one status at a time; downloads follow the choice.
 Every video with inline **access level** and **status** selects. Changing status
 to *Published* from anything else triggers the notification fan-out and the
 message reports how many members were told. Titles link to the editor.

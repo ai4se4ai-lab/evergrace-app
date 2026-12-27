@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 
-import { SubTabs } from "@/components/admin/admin-tabs";
+import { SubTabs } from "@/components/admin/sub-tabs";
 
 export function VideoSubTabs({ levelCount }: { levelCount: number }) {
   const pathname = usePathname();
@@ -10,6 +10,7 @@ export function VideoSubTabs({ levelCount }: { levelCount: number }) {
 
   return (
     <SubTabs
+      label="Video sections"
       tabs={[
         { href: "/admin/videos", label: "Catalog", active: !onLevels },
         {

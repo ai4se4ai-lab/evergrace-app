@@ -33,7 +33,7 @@ async function fits(page: Page, paths: string[]) {
   expect(found).toEqual([]);
 }
 const MEMBER = ["/dashboard", "/account", "/notifications", "/account/confirm?plan=MEMBER"];
-const STAFF = ["reports", "videos", "videos/upload", "videos/levels", "users", "content/blog", "content/blog/new", "content/team", "content/categories", "content/masters", "announcements", "staff", "activity", "settings"].map((name) => `/admin/${name}`);
+const STAFF = ["reports", "videos", "videos/upload", "videos/levels", "users", "content/blog", "content/blog/new", "content/team", "content/categories", "content/masters", "announcements", "staff", "activity", "settings"].map((name) => `/admin/${name}`).concat("/admin", ...["week", "month", "year", "list"].map((view) => `/admin/calendar?view=${view}`), "/admin/calendar?new=1");
 const PUBLIC = ["/", "/library", "/library/seated-balance-and-breathing", "/library/tai-chi-weight-shifts", "/about", "/blog", "/blog/meet-margaret-90-days-on-the-mat-at-74", "/login", "/onboarding", "/admin/login"];
 
 test.beforeEach(async ({ page }) => page.emulateMedia({ reducedMotion: "reduce" }));

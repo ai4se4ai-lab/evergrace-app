@@ -1,7 +1,9 @@
 "use client";
 
 import * as Tabs from "@radix-ui/react-tabs";
+import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { VideoCard } from "@/components/video-card";
 import { SAVED_KINDS, type SavedKind } from "@/lib/domain";
 import type { DashboardData } from "@/lib/queries";
@@ -19,8 +21,13 @@ const TAG_ICON: Record<SavedKind, string> = {
   favorite: "★",
 };
 
+/** Enough to fill the screen without burying what comes after. */
+const FIRST = 6;
+
 /** My Library tabs, reading SavedVideo (spec §6.4). */
 export function MyLibraryTabs({ library }: { library: DashboardData["library"] }) {
+  const [showAll, setShowAll] = useState(false);
+
   return (
     <Tabs.Root defaultValue="subscribed">
       <Tabs.List className="mb-6 flex flex-wrap gap-2.5" aria-label="Saved videos">
@@ -47,8 +54,8 @@ export function MyLibraryTabs({ library }: { library: DashboardData["library"] }
                 Nothing here yet. Open any video and use “Save to My Library” to add it.
               </p>
             ) : (
-              <div className="grid gap-[22px] sm:grid-cols-2 lg:grid-cols-3">
-                {items.map((item) => (
+              <div className="grid gap-[22px] sm:grid-cols-2 xl:grid-cols-3">
+                {(showAll ? items : items.slice(0, FIRST)).map((item) => (
                   <VideoCard
                     key={`${kind}-${item.id}`}
                     video={item}
@@ -59,6 +66,11 @@ export function MyLibraryTabs({ library }: { library: DashboardData["library"] }
                 ))}
               </div>
             )}
+            {!showAll && items.length > FIRST ? (
+              <Button variant="outline" className="mt-6" onClick={() => setShowAll(true)}>
+                Show all {items.length} videos
+              </Button>
+            ) : null}
           </Tabs.Content>
         );
       })}

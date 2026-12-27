@@ -4,11 +4,14 @@ import { safePath } from "./urls";
 import {
   ACCESS_LEVELS,
   EDITABLE_STATUSES,
+  EVENT_KINDS,
   FOLLOW_KINDS,
   INTENSITIES,
+  MEMBER_STATUSES,
   PLANS,
   SAVED_KINDS,
   STANCES,
+  VIDEO_STATUSES,
 } from "./domain";
 
 /** Shared by every server entry point. */
@@ -290,6 +293,44 @@ export const rosterFilterSchema = z.object({
   plan: z.string().optional(),
   ageMin: z.coerce.number().int().min(0).max(130).optional(),
   ageMax: z.coerce.number().int().min(0).max(130).optional(),
+  status: z.enum(MEMBER_STATUSES).optional(),
 });
+
+const LAST_MINUTE = 24 * 60 - 1;
+const calendarDay = z.iso.date("Choose a day.");
+const minute = z.number().int().min(0).max(LAST_MINUTE).nullable();
+
+export const calendarDaySchema = calendarDay;
+export const scheduleEventSchema = z
+  .object({
+    id: z.string().optional(),
+    kind: z.enum(EVENT_KINDS),
+    title: z.string().trim().min(2, "Give it a title.").max(120),
+    notes: z.string().trim().max(1000).default(""),
+    location: z.string().trim().max(120).default(""),
+    masterId: z.string().nullable().default(null),
+    startsOn: calendarDay,
+    endsOn: calendarDay,
+    startMinute: minute,
+    endMinute: minute,
+    everyWeeks: z.number().int().min(0).max(4),
+    weekdays: z.array(z.number().int().min(0).max(6)).max(7).default([]),
+    repeatUntil: calendarDay.nullable().default(null),
+  })
+  .superRefine((event, context) => {
+    const fail = (message: string) => context.addIssue({ code: "custom", message });
+    if ((event.startMinute === null) !== (event.endMinute === null)) fail("Give both a start and an end time.");
+    if (event.startMinute !== null && event.endMinute !== null && event.endMinute <= event.startMinute) {
+      fail("The end time must be after the start time.");
+    }
+    if (event.endsOn < event.startsOn) fail("The last day can’t be before the first.");
+    if (event.everyWeeks > 0) {
+      if (event.weekdays.length === 0) fail("Choose at least one day of the week.");
+      if (event.repeatUntil && event.repeatUntil < event.startsOn) fail("It can’t stop repeating before it starts.");
+    }
+  });
+
+export const videoFilterSchema = z.object({ status: z.enum(VIDEO_STATUSES).optional() });
+export type VideoFilter = z.infer<typeof videoFilterSchema>;
 
 export type RosterFilter = z.infer<typeof rosterFilterSchema>;

@@ -223,6 +223,31 @@ model Master {
   style   String?
   videos  Video[]
   follows Follow[]
+  events  ScheduleEvent[]
+}
+
+/// A class or event on the calendar. Days and times are the studio's own, as
+/// written on a wall calendar: nothing converts them between time zones.
+model ScheduleEvent {
+  id          String    @id @default(cuid())
+  kind        String    @default("CLASS") // EventKind
+  title       String
+  notes       String    @default("")
+  location    String    @default("")
+  masterId    String?
+  master      Master?   @relation(fields: [masterId], references: [id], onDelete: SetNull)
+  startsOn    DateTime  @db.Date
+  endsOn      DateTime  @db.Date // later than startsOn only for all-day events
+  startMinute Int? // minutes after midnight; empty means all day
+  endMinute   Int?
+  everyWeeks  Int       @default(0) // 0 happens once
+  weekdays    Int[]     @default([]) // 0 is Monday
+  repeatUntil DateTime? @db.Date // empty repeats without end
+  skipped     String[]  @default([]) // YYYY-MM-DD, days it does not happen
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now()) @updatedAt
+
+  @@index([startsOn])
 }
 
 model Level {

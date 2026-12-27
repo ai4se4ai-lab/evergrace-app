@@ -91,6 +91,14 @@ Landing-page copy — hero, features, testimonials, pillars — lives in
 `src/content/site.ts` instead, because it is versioned with the design rather
 than edited by staff. The spec permits either (§6.1).
 
+### Schedule
+
+**ScheduleEvent** — a class or event on the staff calendar. Days are dates and times are
+minutes after midnight, with no timezone; no start time means all day. `everyWeeks` 0 means
+once, otherwise it repeats on `weekdays` (0 is Monday) until `repeatUntil`, except on the days
+in `skipped`. Repeats are worked out when shown ([`calendar.ts`](../src/lib/calendar.ts)), never
+stored. The optional instructor is a Master; deleting one keeps the event.
+
 ## Derived values — computed, never stored
 
 | Value | Rule | Where |

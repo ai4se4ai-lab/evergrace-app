@@ -174,7 +174,8 @@ export default async function LibraryPage({
       ) : (
         <>
           <h2 className="sr-only">Videos</h2>
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {/* The sidebar takes some of the width from signed-in people. */}
+          <div className={cn("grid gap-6 sm:grid-cols-2", viewer ? "xl:grid-cols-3" : "lg:grid-cols-3")}>
             {videos.map((video) => (
               <VideoCard key={video.id} video={video} saved={viewer ? video.saved : undefined} />
             ))}

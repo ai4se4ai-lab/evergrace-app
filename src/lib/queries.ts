@@ -22,9 +22,9 @@ import {
 } from "./domain";
 import { videoArt } from "./art";
 import { resolvePlayback, resolvePoster, type Playback } from "./media";
-import { localDay, streakFromDays, weeklyMinutes } from "./practice";
+import { localDay, shiftDay, streakFromDays, weeklyMinutes } from "./practice";
 import { serializeTranscript } from "./transcript";
-import type { RosterFilter } from "./validation";
+import type { RosterFilter, VideoFilter } from "./validation";
 
 // ---------------------------------------------------------------------------
 // Catalog
@@ -305,6 +305,8 @@ export async function getVideoDetail(
 export type DashboardData = {
   stats: { streak: number; minutesThisMonth: number; sessions: number; lessonsComplete: number };
   weeklyMinutes: { week: string; minutes: number }[];
+  /** The last seven days, oldest first; the last one is today. */
+  lastSevenDays: { day: string; minutes: number }[];
   focusBreakdown: { label: string; minutes: number; percent: number }[];
   suggested: VideoCard | null;
   mood: number | null;
@@ -430,6 +432,10 @@ export async function getDashboardData(viewer: Viewer): Promise<DashboardData> {
   return {
     stats,
     weeklyMinutes: weeklyMinutes(practice, today),
+    lastSevenDays: Array.from({ length: 7 }, (_, index) => {
+      const day = shiftDay(today, index - 6);
+      return { day, minutes: toMinutes(practice.filter((row) => row.day === day)) };
+    }),
     focusBreakdown,
     suggested,
     // Yesterday's answer is not today's.
@@ -603,7 +609,7 @@ export async function getRoster(filter: RosterFilter): Promise<RosterRow[]> {
   });
 
   const now = new Date();
-  return users.map((user) => {
+  const rows = users.map((user) => {
     const sessions = user.progress.filter((p) => p.percent > 0).length;
     const averageProgress =
       user.progress.length > 0
@@ -625,6 +631,8 @@ export async function getRoster(filter: RosterFilter): Promise<RosterRow[]> {
       suspended: user.suspendedAt !== null,
     };
   });
+  // Status is worked out from activity, not stored, so it is filtered here.
+  return filter.status ? rows.filter((row) => row.status === filter.status) : rows;
 }
 
 export type ReportSummary = {
@@ -677,8 +685,9 @@ export async function getReportSummary(): Promise<ReportSummary> {
   };
 }
 
-export async function getAdminCatalog() {
+export async function getAdminCatalog(filter: VideoFilter = {}) {
   const videos = await prisma.video.findMany({
+    where: { status: filter.status },
     include: videoInclude,
     orderBy: [{ createdAt: "desc" }],
   });
