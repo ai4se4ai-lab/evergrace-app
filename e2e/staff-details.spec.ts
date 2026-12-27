@@ -55,38 +55,37 @@ test.describe("signed in", () => {
   test("a post is written with a picture, corrected, and shown", async ({ page }) => {
     const title = `Picture ${RUN}`;
     await page.goto("/admin/content/blog");
-    await page.getByRole("button", { name: "New post" }).click();
-    const dialog = page.getByRole("dialog");
-    const file = dialog.getByLabel("Choose a file for picture (optional)");
+    await page.getByRole("link", { name: "New post" }).click();
+    const file = page.getByLabel("Choose a file for picture (optional)");
     await file.setInputFiles({ name: "note.png", mimeType: "image/png", buffer: Buffer.from("not a picture") });
-    await expect(dialog.getByText(/PNG|picture|image/i).last()).toBeVisible();
-    await expect(dialog.getByRole("textbox", { name: "Picture (optional)" })).toHaveValue("");
+    await expect(page.getByText("Choose a PNG, JPEG or WebP picture.")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Picture (optional)" })).toHaveValue("");
     await file.setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: PNG });
-    await expect(dialog.getByRole("textbox", { name: "Picture (optional)" })).toHaveValue(/^\/api\/images\//);
+    await expect(page.getByRole("textbox", { name: "Picture (optional)" })).toHaveValue(/^\/api\/images\//);
 
-    await dialog.getByLabel("Title").fill(title);
-    await dialog.getByLabel("Category").fill("Balance");
-    await dialog.getByLabel("Excerpt").fill("A short excerpt for the test.");
-    await dialog.getByLabel("Body").fill("Too short");
-    await dialog.getByRole("button", { name: "Publish post" }).click();
-    await expect(dialog.getByRole("alert")).toContainText("needs a body");
-    await expect(dialog.getByLabel("Title")).toHaveValue(title);
-    await dialog.getByLabel("Body").fill("**First.** This body is long enough to be accepted by the form.\n\n<b>Second</b> paragraph.");
-    await dialog.getByRole("button", { name: "Publish post" }).click();
-    await expect(dialog).toBeHidden();
+    await page.getByLabel("Title").fill(title);
+    await page.getByLabel("Category").fill("Balance");
+    await page.getByLabel("Excerpt").fill("A short excerpt for the test.");
+    await page.getByLabel("Body").fill("Too short");
+    await page.getByRole("button", { name: "Publish post" }).click();
+    await expect(alerts(page)).toContainText("needs a body");
+    await expect(page.getByLabel("Title")).toHaveValue(title);
+    await page.getByLabel("Body").fill("**First.** This body is long enough to be accepted by the form.\n\n<b>Second</b> paragraph.");
+    await page.getByRole("button", { name: "Publish post" }).click();
+    await expect(page.getByRole("status")).toContainText("Published");
 
     await page.goto(`/blog/picture-${RUN.toLowerCase()}`);
     await expect(page.locator("strong", { hasText: "First." })).toBeVisible();
     await expect(page.getByText("<b>Second</b> paragraph.")).toBeVisible();
-    const picture = page.getByRole("main").locator("img");
+    const picture = page.getByRole("main").locator("figure img").first();
     await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
 
     // The address stays when the title changes.
     await page.goto("/admin/content/blog");
-    await row(page, title).getByRole("button", { name: "Edit" }).click();
-    await dialog.getByLabel("Title").fill(`${title} corrected`);
-    await dialog.getByRole("button", { name: /Save/ }).click();
-    await expect(dialog).toBeHidden();
+    await row(page, title).getByRole("link", { name: "Edit" }).click();
+    await page.getByLabel("Title").fill(`${title} corrected`);
+    await page.getByRole("button", { name: /Save/ }).click();
+    await expect(page.getByRole("status")).toContainText("Saved");
     await page.goto(`/blog/picture-${RUN.toLowerCase()}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${title} corrected`);
     await page.goto("/admin/content/blog");

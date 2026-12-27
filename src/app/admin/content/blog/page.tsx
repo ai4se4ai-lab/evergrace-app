@@ -4,33 +4,24 @@ import { BlogManager } from "@/components/admin/blog-manager";
 import { Card } from "@/components/ui/card";
 import { requireStaffPage } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { postState } from "@/lib/journal";
 
 export const metadata: Metadata = { title: "Journal posts" };
 
 export default async function AdminBlogPage() {
   await requireStaffPage();
 
-  const [posts, categories] = await Promise.all([
-    prisma.blogPost.findMany({ orderBy: { publishedAt: "desc" } }),
-    prisma.category.findMany({ orderBy: { name: "asc" } }),
-  ]);
+  const posts = await prisma.blogPost.findMany({
+    // Drafts first, the one worked on last at the top.
+    orderBy: [{ publishedAt: { sort: "desc", nulls: "first" } }, { updatedAt: "desc" }],
+    select: {
+      id: true, title: true, slug: true, category: true, excerpt: true, readMinutes: true, publishedAt: true,
+    },
+  });
 
   return (
     <Card>
-      <BlogManager
-        posts={posts.map((post) => ({
-          id: post.id,
-          title: post.title,
-          slug: post.slug,
-          category: post.category,
-          excerpt: post.excerpt,
-          body: post.body,
-          readMinutes: post.readMinutes,
-          thumbnailUrl: post.thumbnailUrl,
-          publishedAt: post.publishedAt,
-        }))}
-        categoryNames={categories.map((c) => c.name)}
-      />
+      <BlogManager posts={posts.map((post) => ({ ...post, state: postState(post) }))} />
     </Card>
   );
 }

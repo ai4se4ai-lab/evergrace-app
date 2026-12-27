@@ -39,7 +39,7 @@ export default defineConfig({
       reporter: ["text-summary", "html", "lcov"],
     },
     projects: [
-      { extends: true, test: { name: "unit", environment: "node", include: ["src/**/*.test.ts"] } },
+      { extends: true, esbuild: { jsx: "automatic" }, test: { name: "unit", environment: "node", include: ["src/**/*.test.ts"] } },
       {
         extends: true,
         esbuild: { jsx: "automatic" },

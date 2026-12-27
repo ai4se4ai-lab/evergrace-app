@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { sendFile } from "@/components/admin/upload";
+import { sendPicture } from "@/components/admin/upload";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 
@@ -11,21 +11,28 @@ export function ImageField({
   name,
   label,
   initial,
+  onChange,
 }: {
   name: string;
   label: string;
   initial: string | null;
+  onChange?: (url: string) => void;
 }) {
-  const [url, setUrl] = useState(initial ?? "");
+  const [url, show] = useState(initial ?? "");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+
+  function setUrl(next: string) {
+    show(next);
+    onChange?.(next);
+  }
 
   async function upload(file: File | undefined) {
     if (!file) return;
     setError(undefined);
     setBusy(true);
     try {
-      setUrl((await sendFile<{ url: string }>("/api/admin/uploads/image", file)).url);
+      setUrl(await sendPicture(file));
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
@@ -34,7 +41,7 @@ export function ImageField({
   }
 
   return (
-    <Field label={label} htmlFor={name} error={error} hint="PNG, JPEG or WebP, up to 5 MB.">
+    <Field label={label} htmlFor={name} error={error} hint="PNG, JPEG or WebP. Large photos are made smaller for you.">
       <div className="flex flex-wrap items-center gap-3">
         {url ? (
           // eslint-disable-next-line @next/next/no-img-element

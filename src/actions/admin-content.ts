@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { slugify } from "@/lib/domain";
+import { isLive, publicationTime } from "@/lib/journal";
+import { inspect, readingMinutes } from "@/lib/markdown";
 import {
   blogPostSchema,
   categorySchema,
@@ -138,53 +140,77 @@ export async function deleteMaster(masterId: string): Promise<AdminResult> {
 // Blog posts
 // ---------------------------------------------------------------------------
 
-export async function saveBlogPost(input: unknown): Promise<AdminResult> {
+export type SavedPost = { id: string; slug: string; updatedAt: string; publishedAt: string | null };
+
+export async function saveBlogPost(input: unknown): Promise<AdminResult & { post?: SavedPost }> {
   await requireAdmin();
   const parsed = blogPostSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
-  const data = parsed.data;
+  const { id, slug: address, publish, publishOn, loadedAt, ...data } = parsed.data;
 
-  if (data.id) {
-    const existing = await prisma.blogPost.findUnique({ where: { id: data.id } });
-    if (!existing) return { ok: false, message: "Unknown post." };
+  const existing = id ? await prisma.blogPost.findUnique({ where: { id } }) : null;
+  if (id && !existing) return { ok: false, message: "Unknown post." };
+  if (existing && loadedAt && existing.updatedAt.toISOString() !== loadedAt) {
+    return {
+      ok: false,
+      message:
+        "Someone else saved this post while you were editing. Download your version, reload the page, then add your changes again.",
+    };
+  }
 
-    await prisma.blogPost.update({
-      where: { id: data.id },
-      data: {
-        title: data.title,
-        category: data.category,
-        excerpt: data.excerpt,
-        body: data.body,
-        readMinutes: data.readMinutes,
-        thumbnailUrl: data.thumbnailUrl || null,
-      },
+  const { words, localPictures } = inspect(data.body);
+  if (publish && localPictures.length > 0) {
+    return { ok: false, message: `Add the missing pictures first: ${localPictures.join(", ")}.` };
+  }
+
+  const now = new Date();
+  const wasLive = isLive(existing, now);
+
+  // Once a post has been public its address is fixed: changing it would break
+  // every existing link to the post.
+  let slug = existing?.slug ?? "";
+  if (!wasLive) {
+    slug = slugify(address || existing?.slug || data.title) || "post";
+    const clash = await prisma.blogPost.findFirst({
+      where: { slug, ...(id ? { NOT: { id } } : {}) },
     });
-
-    // The slug is deliberately left alone on edit: it is a public URL, and
-    // changing it would break every existing link to the post.
-    revalidateBlog(existing.slug);
-    return { ok: true, message: `Saved “${data.title}”.` };
+    if (clash) slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
   }
 
-  let slug = slugify(data.title);
-  if (await prisma.blogPost.findUnique({ where: { slug } })) {
-    slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
-  }
+  const values = {
+    ...data,
+    slug,
+    tags: [...new Set(data.tags)],
+    thumbnailUrl: data.thumbnailUrl || null,
+    // Someone removed from the team since the editor was opened.
+    authorId: data.authorId
+      ? ((await prisma.teamMember.findUnique({ where: { id: data.authorId } }))?.id ?? null)
+      : null,
+    readMinutes: readingMinutes(words),
+    publishedAt: publish ? publicationTime(publishOn, existing?.publishedAt ?? null, now) : null,
+  };
+  const post = existing
+    ? await prisma.blogPost.update({ where: { id: existing.id }, data: values })
+    : await prisma.blogPost.create({ data: values });
 
-  await prisma.blogPost.create({
-    data: {
-      title: data.title,
+  revalidateBlog();
+  const verb = !publish
+    ? "Saved the draft"
+    : !isLive(post, now)
+      ? "Scheduled"
+      : wasLive
+        ? "Saved"
+        : "Published";
+  return {
+    ok: true,
+    message: `${verb} “${post.title}”.`,
+    post: {
+      id: post.id,
       slug,
-      category: data.category,
-      excerpt: data.excerpt,
-      body: data.body,
-      readMinutes: data.readMinutes,
-      thumbnailUrl: data.thumbnailUrl || null,
+      updatedAt: post.updatedAt.toISOString(),
+      publishedAt: post.publishedAt?.toISOString() ?? null,
     },
-  });
-
-  revalidateBlog(slug);
-  return { ok: true, message: `Published “${data.title}”.` };
+  };
 }
 
 export async function deleteBlogPost(postId: string): Promise<AdminResult> {
@@ -195,7 +221,7 @@ export async function deleteBlogPost(postId: string): Promise<AdminResult> {
 
   await prisma.blogPost.delete({ where: { id: postId } });
 
-  revalidateBlog(post.slug);
+  revalidateBlog();
   return { ok: true, message: `Deleted “${post.title}”.` };
 }
 
@@ -290,8 +316,8 @@ function revalidateContent(): void {
   revalidatePath("/");
 }
 
-function revalidateBlog(slug: string): void {
+function revalidateBlog(): void {
   revalidatePath("/admin/content/blog");
   revalidatePath("/blog");
-  revalidatePath(`/blog/${slug}`);
+  revalidatePath("/blog/[slug]", "page");
 }

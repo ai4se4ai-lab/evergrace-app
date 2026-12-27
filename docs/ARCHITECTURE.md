@@ -50,7 +50,7 @@ Public:
 | `/unsubscribe` | Stops notification emails, from a signed link |
 | `/admin/forgot-password`, `/admin/set-password` | Staff reset and invitation |
 | `/library/[videoId]` | Player, transcript, syllabus. Accepts a slug or an id. |
-| `/about`, `/blog`, `/blog/[slug]` | Marketing. Blog posts are statically generated. |
+| `/about`, `/blog`, `/blog/[slug]` | Marketing. Rendered on request; Markdown goes through `src/lib/markdown.ts`. |
 
 Authenticated:
 
@@ -171,7 +171,7 @@ Two values are computed on read rather than persisted, as the spec requires:
 ## Caching, revalidation, and refresh
 
 Pages that read per-viewer data are dynamic by necessity (they call `cookies()`).
-Blog posts are statically generated via `generateStaticParams`. Mutations call
+Blog posts are rendered on request too, so scheduled ones appear on time. Mutations call
 `revalidatePath` for the views they invalidate — an access-level change, for
 instance, revalidates `/admin/videos`, `/library`, and `/dashboard`.
 

@@ -877,3 +877,23 @@ export async function getLevelsWithVideos() {
     })),
   };
 }
+
+/** What the post editor offers to choose from. */
+export async function getPostChoices() {
+  const [categories, posts, authors] = await Promise.all([
+    prisma.category.findMany({ orderBy: { name: "asc" }, select: { name: true } }),
+    prisma.blogPost.findMany({ select: { category: true, tags: true } }),
+    prisma.teamMember.findMany({ orderBy: { order: "asc" }, select: { id: true, name: true } }),
+  ]);
+  const names = [
+    ...categories.map((category) => category.name),
+    "Community",
+    "Wellbeing",
+    ...posts.map((post) => post.category).filter(Boolean),
+  ];
+  return {
+    categoryNames: [...new Set(names)],
+    tagNames: [...new Set(posts.flatMap((post) => post.tags))].sort(),
+    authors,
+  };
+}

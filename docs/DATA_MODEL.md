@@ -84,7 +84,8 @@ consequential staff actions.
 
 ### Marketing
 
-**BlogPost** (slug-addressed, statically generated) and **TeamMember** (ordered; everyone
+**BlogPost** (slug-addressed; `body` is Markdown; no `publishedAt` means draft, a future
+one scheduled; its optional author is a TeamMember) and **TeamMember** (ordered; everyone
 has the same fields: role, position, bio, background, focus).
 Landing-page copy — hero, features, testimonials, pillars — lives in
 `src/content/site.ts` instead, because it is versioned with the design rather

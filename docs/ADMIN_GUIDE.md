@@ -82,10 +82,49 @@ unassigned, and the remaining levels' badges close up.
 ## Content
 
 ### Journal posts — `/admin/content/blog`
-Full CRUD over `/blog`. Body text supports `**bold**` lead-ins; blank lines
-separate paragraphs. The slug is generated from the title on publish and then
-**left alone on edit**, because it is a public URL and changing it would break
+Posts are written in Markdown on a page of their own, with the finished result
+beside the text. Buttons and shortcuts (Ctrl+B, Ctrl+I, Ctrl+K) add the marks, and
+**How to write in Markdown** under the text lists everything available: headings,
+links, pictures with captions, pictures side by side, lists, checklists, quotes,
+tip and warning boxes, tables and footnotes. HTML is shown as typed, never run.
+
+**Pictures** can be chosen, pasted or dropped into the text. Large photos are made
+smaller in the browser first. The editor points out pictures without a description.
+
+**Markdown files.** *Open a Markdown file* accepts a `.md` file together with its
+pictures; each picture is uploaded and put where the file mentions it, matched by
+file name. A post cannot be published while a picture is still missing. The details
+at the top of the file are optional:
+
+```markdown
+---
+title: Three chair exercises
+category: Balance
+tags: [chair, morning]
+excerpt: Gentle seated movements for before breakfast.
+author: Ken Ryu            # a name from the team page
+date: 2027-01-15           # a later day schedules the post
+cover: morning.jpg
+coverCaption: The practice room
+slug: chair-exercises      # only until it is published
+---
+```
+
+*Download as Markdown* gives the same kind of file back, so a post can be corrected
+in any text editor and opened again.
+
+**Drafts and dates.** A draft needs only a title, and only staff can open its page.
+Leave *Publish on* empty to publish at once; a later day goes live at midnight UTC.
+*Move back to drafts* takes a post off the site. The web address can be changed
+until the post is public, and is then **fixed**, because changing it would break
 every existing link.
+
+**Nothing gets lost.** Unsaved writing is kept in the browser and offered again. If
+someone else saved the post in the meantime, saving is refused rather than
+overwriting their work.
+
+Readers can search the journal, filter by topic or tag, and follow it by RSS at
+`/blog/feed.xml`.
 
 ### Team — `/admin/content/team`
 CRUD plus ordering for the About page. Initials are derived from the name when

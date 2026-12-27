@@ -149,8 +149,9 @@ suspend or restore a member; only members can delete their account.
 changed what, and lists deliveries that failed so they can be retried.
 
 ### Content
-CRUD for everything that isn't a video: **journal posts** (live on `/blog`
-immediately; slugs are frozen after publish so links never break), the **team**
+CRUD for everything that isn't a video: **journal posts** (Markdown with
+live preview, pictures, drafts, scheduling, and `.md` import and export; addresses
+are fixed once public so links never break), the **team**
 on the About page, **focus areas**, and **instructors**. Deletes are refused
 rather than cascaded where removal would silently change what members see — a
 focus area with videos, or an instructor credited on a session.

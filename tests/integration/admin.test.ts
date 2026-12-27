@@ -7,6 +7,7 @@ import * as people from "@/actions/admin-people";
 import * as videos from "@/actions/admin-video";
 import { GET as exportReport } from "@/app/api/admin/export/[report]/route";
 import { POST as cron } from "@/app/api/cron/recompute-status/route";
+import { GET as feed } from "@/app/blog/feed.xml/route";
 import { GET as health } from "@/app/api/health/route";
 import { prisma } from "@/lib/db";
 import { getMemberDetail, getReportSummary, getRoster, getVideoForEdit } from "@/lib/queries";
@@ -141,7 +142,7 @@ describe("content", () => {
 
   it("saves posts and team members, refusing script links", async () => {
     const post = {
-      title: "A post", category: "Balance", excerpt: "A short excerpt.", readMinutes: 3,
+      title: "A post", category: "Balance", excerpt: "A short excerpt.",
       body: "A body that is comfortably longer than fifty characters in total.",
     };
     expect((await content.saveBlogPost(post)).ok).toBe(true);
@@ -156,6 +157,65 @@ describe("content", () => {
     await content.reorderTeam({ orderedIds: [bob.id, ann.id] });
     await content.deleteTeamMember(bob.id);
     expect(await prisma.teamMember.findMany()).toMatchObject([{ name: "Ann", order: 0 }]);
+  });
+
+  describe("journal posts", () => {
+    const post = {
+      title: "Steady feet", category: "Balance", excerpt: "A short excerpt.", tags: ["chair", "chair", "feet"],
+      body: "A body that is comfortably longer than fifty characters in total.",
+    };
+    const save = async (input: object) => {
+      const result = await content.saveBlogPost(input);
+      return { ...result, row: result.post && (await prisma.blogPost.findUniqueOrThrow({ where: { id: result.post.id } })) };
+    };
+
+    it("lets a draft be unfinished, and asks for the rest when publishing", async () => {
+      const draft = await save({ title: "Only a title", publish: false });
+      expect(draft.row).toMatchObject({ publishedAt: null, slug: "only-a-title", readMinutes: 1 });
+      expect(await save({ id: draft.post!.id, title: "Only a title" })).toMatchObject({ ok: false, message: "Pick a category." });
+      expect(await save({ ...post, body: `${post.body} ![x](photo.jpg)` })).toMatchObject({
+        ok: false, message: "Add the missing pictures first: photo.jpg.",
+      });
+    });
+
+    it("lets the address change until the post is public", async () => {
+      const first = await save({ ...post, publish: false });
+      const second = await save({ ...post, id: first.post!.id, slug: "New Address!", publish: false });
+      expect(second.row!.slug).toBe("new-address");
+      const third = await save({ ...post, id: first.post!.id, slug: "new-address" });
+      expect(third.row!.publishedAt).toBeInstanceOf(Date);
+      const fourth = await save({ ...post, id: first.post!.id, title: "Renamed", slug: "other" });
+      expect(fourth.row).toMatchObject({ slug: "new-address", title: "Renamed", publishedAt: third.row!.publishedAt, tags: ["chair", "feet"] });
+      expect((await save({ ...post, slug: "new-address" })).row!.slug).toMatch(/^new-address-/);
+    });
+
+    it("refuses to overwrite what someone else saved", async () => {
+      const first = await save(post);
+      const loadedAt = first.post!.updatedAt;
+      const mine = await save({ ...post, id: first.post!.id, loadedAt, title: "Mine" });
+      expect(mine.ok).toBe(true);
+      expect(await save({ ...post, id: first.post!.id, loadedAt, title: "Theirs" })).toMatchObject({
+        ok: false, message: expect.stringContaining("Someone else"),
+      });
+    });
+
+    it("keeps drafts and scheduled posts out of the feed, and the author optional", async () => {
+      await content.saveTeamMember({ name: "Ann", role: "Coach", bio: "Helps people move well." });
+      const ann = await prisma.teamMember.findFirstOrThrow();
+      const live = await save({ ...post, title: "Live & well", authorId: ann.id });
+      await save({ ...post, title: "Hidden draft", publish: false });
+      expect(await save({ ...post, title: "Next year", publishOn: "2999-01-01" })).toMatchObject({ message: "Scheduled “Next year”." });
+      const response = await feed();
+      const xml = await response.text();
+      expect(response.headers.get("content-type")).toContain("application/rss+xml");
+      expect(xml).toContain("<title>Live &amp; well</title>");
+      expect(xml).not.toMatch(/Hidden draft|Next year/);
+
+      expect(live.row!.authorId).toBe(ann.id);
+      await content.deleteTeamMember(ann.id);
+      expect(await prisma.blogPost.findUnique({ where: { id: live.post!.id } })).toMatchObject({ authorId: null });
+      expect((await save({ ...post, id: live.post!.id, authorId: ann.id })).row!.authorId).toBeNull();
+    });
   });
 
   it("adds a linked video as a draft or published, with a unique address", async () => {

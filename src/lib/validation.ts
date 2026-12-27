@@ -234,15 +234,39 @@ export const masterSchema = z.object({
   style: z.string().trim().max(120).optional(),
 });
 
-export const blogPostSchema = z.object({
-  id: z.string().optional(),
-  title: z.string().trim().min(3, "Give the post a title.").max(160),
-  category: z.string().trim().min(2, "Pick a category.").max(60),
-  excerpt: z.string().trim().min(10, "Write a one-line excerpt.").max(300),
-  body: z.string().trim().min(50, "The post needs a body."),
-  readMinutes: z.coerce.number().int().min(1).max(60),
-  thumbnailUrl: optionalImage,
-});
+const LONGEST_POST = 200_000;
+
+/** A draft needs only a title. Everything else is asked for when it is published. */
+export const blogPostSchema = z
+  .object({
+    id: z.string().optional(),
+    title: z.string().trim().min(3, "Give the post a title.").max(160),
+    slug: z.string().trim().max(80).optional(),
+    category: z.string().trim().max(60).default(""),
+    tags: z
+      .array(z.string().trim().min(1).max(40, "Keep each tag under 40 characters."))
+      .max(10, "Use up to 10 tags.")
+      .default([]),
+    excerpt: z.string().trim().max(300, "Keep the excerpt under 300 characters.").default(""),
+    body: z.string().trim().max(LONGEST_POST, "The post is too long.").default(""),
+    thumbnailUrl: optionalImage,
+    coverCaption: z.string().trim().max(300).default(""),
+    authorId: z.string().optional(),
+    publish: z.boolean().default(true),
+    /** The day it goes live. Empty: now. */
+    publishOn: optionalDay,
+    /** When the editor loaded the post, to notice someone else's changes. */
+    loadedAt: z.string().optional(),
+  })
+  .superRefine((post, context) => {
+    if (!post.publish) return;
+    const need = (path: string, ok: boolean, message: string) => {
+      if (!ok) context.addIssue({ code: "custom", path: [path], message });
+    };
+    need("category", post.category.length >= 2, "Pick a category.");
+    need("excerpt", post.excerpt.length >= 10, "Write a one-line excerpt.");
+    need("body", post.body.length >= 50, "The post needs a body.");
+  });
 
 export const teamMemberSchema = z.object({
   id: z.string().optional(),

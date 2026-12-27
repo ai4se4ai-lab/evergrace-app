@@ -30,3 +30,35 @@ export function sendFile<T>(
     request.send(file);
   });
 }
+
+const LARGE = 1.5 * 1024 ** 2;
+const LONGEST_SIDE = 2000;
+
+/**
+ * Uploads a picture and resolves with its address. Photos straight from a phone
+ * are made smaller first, so they fit the limit and pages stay quick. That also
+ * drops the place where a photo was taken.
+ */
+export async function sendPicture(file: File): Promise<string> {
+  return (await sendFile<{ url: string }>("/api/admin/uploads/image", await shrink(file))).url;
+}
+
+async function shrink(file: File): Promise<File> {
+  if (file.size <= LARGE) return file;
+  try {
+    const picture = await createImageBitmap(file);
+    const scale = Math.min(1, LONGEST_SIDE / Math.max(picture.width, picture.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(picture.width * scale);
+    canvas.height = Math.round(picture.height * scale);
+    canvas.getContext("2d")!.drawImage(picture, 0, 0, canvas.width, canvas.height);
+    picture.close();
+    // WebP keeps transparency, which JPEG would turn black.
+    const type = file.type === "image/jpeg" ? "image/jpeg" : "image/webp";
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, type, 0.85));
+    return blob && blob.size < file.size ? new File([blob], file.name, { type: blob.type }) : file;
+  } catch {
+    // Not a picture this browser can read: the server says what is accepted.
+    return file;
+  }
+}

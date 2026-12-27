@@ -149,7 +149,7 @@ jobs:
           - { group: public, specs: "public-journeys accessibility" }
           - { group: member, specs: "member" }
           - { group: plans, specs: "plans" }
-          - { group: staff, specs: "staff admin-console" }
+          - { group: staff, specs: "staff admin-console journal" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/start-stack

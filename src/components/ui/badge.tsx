@@ -8,6 +8,7 @@ import {
   type Plan,
   type VideoStatus,
 } from "@/lib/domain";
+import type { PostState } from "@/lib/journal";
 import { cn } from "@/lib/utils";
 
 const pill =
@@ -42,6 +43,16 @@ export function VideoStatusBadge({ status }: { status: VideoStatus }) {
   }[status];
 
   return <span className={cn(pill, "px-3 py-1 text-[0.88em]", tone)}>{STATUS_LABEL[status]}</span>;
+}
+
+export function PostStateBadge({ state }: { state: PostState }) {
+  const [label, tone] = {
+    PUBLISHED: ["Published", "bg-success-soft text-success"],
+    SCHEDULED: ["Scheduled", "bg-warn-soft text-warn"],
+    DRAFT: ["Draft", "bg-line text-fg"],
+  }[state];
+
+  return <span className={cn(pill, "px-3 py-1 text-[0.88em]", tone)}>{label}</span>;
 }
 
 export function PlanBadge({ plan, className }: { plan: Plan; className?: string }) {

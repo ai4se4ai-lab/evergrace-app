@@ -434,10 +434,21 @@ model BlogPost {
   slug         String   @unique
   category     String
   excerpt      String
+  /// Markdown (src/lib/markdown.ts).
   body         String
+  tags         String[] @default([])
   thumbnailUrl String?
-  publishedAt  DateTime @default(now())
+  /// Shown under the picture on the post's own page.
+  coverCaption String   @default("")
+  /// Empty: a draft. In the future: scheduled.
+  publishedAt  DateTime?
+  updatedAt    DateTime @default(now()) @updatedAt
+  /// Worked out from the length of the text when it is saved.
   readMinutes  Int
+  author       TeamMember? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  authorId     String?
+
+  @@index([publishedAt])
 }
 
 model TeamMember {
@@ -454,4 +465,5 @@ model TeamMember {
   photoUrl   String?
   initials   String  @default("")
   order      Int
+  posts      BlogPost[]
 }

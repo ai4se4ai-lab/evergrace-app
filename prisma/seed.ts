@@ -841,6 +841,7 @@ async function seedMarketing() {
       body: post.body,
       readMinutes: post.readMinutes,
       publishedAt: daysAgo(post.daysAgo),
+      updatedAt: daysAgo(post.daysAgo),
     };
     await prisma.blogPost.upsert({ where: { slug }, update: data, create: data });
   }

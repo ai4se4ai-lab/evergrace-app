@@ -348,19 +348,19 @@ test.describe("signed in as staff", () => {
     const title = `Post ${RUN}`;
     await page.goto("/admin/content/blog");
 
-    await page.getByRole("button", { name: "New post" }).click();
-    const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Title").fill(title);
-    await dialog.getByLabel("Category").fill("Balance");
-    await dialog.getByLabel("Excerpt").fill("A short excerpt written by the end-to-end suite.");
-    await dialog
+    await page.getByRole("link", { name: "New post" }).click();
+    await page.getByLabel("Title").fill(title);
+    await page.getByLabel("Category").fill("Balance");
+    await page.getByLabel("Excerpt").fill("A short excerpt written by the end-to-end suite.");
+    await page
       .getByLabel("Body")
       .fill(
         "This body is comfortably longer than the fifty character minimum the schema asks for, so it saves cleanly.",
       );
-    await dialog.getByRole("button", { name: "Publish post" }).click();
-    await expect(dialog).toBeHidden();
+    await page.getByRole("button", { name: "Publish post" }).click();
+    await expect(page.getByRole("status")).toContainText("Published");
 
+    await page.goto("/admin/content/blog");
     await expectRow(page, title, true);
 
     // It is live on the public journal.
