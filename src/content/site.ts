@@ -15,6 +15,7 @@ export const site = {
 
 export type Feature = {
   icon: string;
+  image: string;
   kicker: string;
   title: string;
   description: string;
@@ -25,6 +26,7 @@ export type Feature = {
 export const features: Feature[] = [
   {
     icon: "⚖",
+    image: "/art/feature-balance.svg",
     kicker: "Move well",
     title: "Better balance",
     description:
@@ -34,6 +36,7 @@ export const features: Feature[] = [
   },
   {
     icon: "✿",
+    image: "/art/feature-safety.svg",
     kicker: "Stay safe",
     title: "Safety first",
     description:
@@ -43,6 +46,7 @@ export const features: Feature[] = [
   },
   {
     icon: "♥",
+    image: "/art/feature-community.svg",
     kicker: "Feel connected",
     title: "A gentle community",
     description:
@@ -73,14 +77,17 @@ export const testimonials = [
 export const aboutPillars = [
   {
     title: "Safety first, always",
+    image: "/art/feature-safety.svg",
     body: "Every session is gated behind a health check and matched to your body — seated, supported, or standing.",
   },
   {
     title: "Accessible by design",
+    image: "/art/pillar-accessible.svg",
     body: "Large text, big buttons, captions, and read-aloud — built to WCAG standards so no one is left behind.",
   },
   {
     title: "Progress, not competition",
+    image: "/art/pillar-progress.svg",
     body: "We celebrate consistency over speed, and connection over competition. Progress at your own pace.",
   },
 ];

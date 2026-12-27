@@ -297,48 +297,78 @@ const transcript = [
   { at: 168, text: "Wonderful. Rest for a moment and notice how steady you feel." },
 ];
 
+// Positions and backgrounds of UFV staff come from their public ufv.ca profiles.
+// Everyone has the same fields, and no titles before names.
 const team = [
   {
     initials: "MT",
+    photoUrl: "/art/team-design.svg",
     name: "Miranda Ting",
     role: "Lead UX & Accessibility Designer",
+    position: "Associate Professor, Interactive Design · UFV Graphic + Digital Design",
     bio: "Designs every screen around older eyes and hands — big targets, calm color, and no dead ends.",
+    background: "Co-founded the design agency ZenHouse Media in 2009 and led user experience for Granville Island Works.",
+    focus: "User experience, responsive web design, front-end development",
   },
   {
     initials: "KR",
+    photoUrl: "/art/team-instructor.svg",
     name: "Ken Ryu",
     role: "Head Martial Arts Instructor",
+    position: "Instructor, Tai Chi & Balance · EverGrace",
     bio: "Adapts traditional Jujutsu, Tai Chi, and Qigong into safe, gentle movements anyone can follow.",
+    background: "Draws on three traditional arts, and teaches EverGrace sessions on seated balance and Tai Chi weight shifts.",
+    focus: "Jujutsu, Tai Chi, Qigong",
   },
   {
     initials: "HM",
-    name: "Hannah Mak, RN",
+    photoUrl: "/art/team-health.svg",
+    name: "Hannah Mak",
     role: "Health & Safety Lead",
+    position: "Assistant Professor, Nursing · UFV Faculty of Health Sciences",
     bio: "Built the health check-in that keeps every session matched to your body and abilities.",
+    background: "Registered nurse with clinical experience in pediatric medical, surgical, and mental health care.",
+    focus: "Pediatrics, neonatology, communication",
   },
   {
     initials: "MD",
-    name: "Dr. Mai Anh Doan",
+    photoUrl: "/art/team-communication.svg",
+    name: "Mai Anh Doan",
     role: "Communications & Pedagogy",
+    position: "Associate Professor · UFV School of Communication",
     bio: "Writes clear, warm instruction so techniques are easy to understand and repeat at home.",
+    background: "Former journalist and public relations manager, with a PhD from the University of Waikato.",
+    focus: "Public relations, financial communication, international education",
   },
   {
     initials: "BD",
-    name: "Dr. Benny Davidson",
+    photoUrl: "/art/team-impact.svg",
+    name: "Benny Davidson",
     role: "Community Impact",
+    position: "Assistant Professor · UFV School of Business",
     bio: "Measures how the program strengthens balance, confidence, and connection over time.",
+    background: "Management consultant and marketing researcher, with a PhD from Bharathiar University.",
+    focus: "Customer behaviour, decision science, green real estate",
   },
   {
     initials: "LH",
+    photoUrl: "/art/team-education.svg",
     name: "Larissa Horne",
-    role: "Experiential Education Coordinator — Centre for Experiential & Career Education",
+    role: "Grant Lead",
+    position: "Experiential Education Coordinator · UFV Centre for Experiential and Career Education",
     bio: "Led the grant application that made this project possible.",
+    background: "Joined UFV’s History department in 2004, teaching political and cultural history.",
+    focus: "Experiential learning, community partnerships, student research",
   },
   {
     initials: "MB",
-    name: "Dr. Majid Babaei",
-    role: "Assistant Professor, School of Computing",
-    bio: "Led the development team with students of COMP 370. His work lies at the intersection of software engineering, distributed systems, and intelligent performance analytics.",
+    photoUrl: "/art/team-software.svg",
+    name: "Majid Babaei",
+    role: "Development Lead",
+    position: "Assistant Professor · UFV School of Computing",
+    bio: "Led the development team with students of COMP 370.",
+    background: "Software engineering researcher with a PhD from Queen’s University and an ACM SIGSOFT Distinguished Paper Award.",
+    focus: "Model-driven engineering, empirical software engineering, AI for software engineering",
   },
 ];
 
@@ -795,7 +825,7 @@ async function seedMarketing() {
   for (const [i, member] of team.entries()) {
     const existing = await prisma.teamMember.findFirst({ where: { name: member.name } });
     if (existing) {
-      await prisma.teamMember.update({ where: { id: existing.id }, data: { ...member, order: i } });
+      await prisma.teamMember.update({ where: { id: existing.id }, data: { ...member, photoUrl: existing.photoUrl ?? member.photoUrl, order: i } });
     } else {
       await prisma.teamMember.create({ data: { ...member, order: i } });
     }

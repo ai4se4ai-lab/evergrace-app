@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 
 import { requestMagicLink, type FormState } from "@/actions/auth";
+import { SetupDialog } from "@/components/setup-dialog";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { keepFields } from "@/lib/keep-fields";
@@ -28,6 +29,7 @@ export function MagicLinkForm({ next }: { next?: string }) {
             Sign in now (local link)
           </Link>
         ) : null}
+        <SetupDialog notice={state.setup} />
       </div>
     );
   }
@@ -54,6 +56,7 @@ export function MagicLinkForm({ next }: { next?: string }) {
       <Button type="submit" size="hero" className="mt-4 w-full" disabled={pending}>
         {pending ? "Sending…" : "Send my magic link →"}
       </Button>
+      <SetupDialog notice={state?.setup} />
     </form>
   );
 }

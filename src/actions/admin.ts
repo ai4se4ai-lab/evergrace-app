@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { muxGaps } from "@/lib/env";
+import { videoNotice, type SetupNotice } from "@/lib/setup";
 import { ACCESS_LABEL, slugify, STATUS_LABEL } from "@/lib/domain";
 import { audit } from "@/lib/audit";
 import { publish } from "@/lib/events/outbox";
@@ -18,7 +20,7 @@ import {
   videoUploadSchema,
 } from "@/lib/validation";
 
-export type AdminResult = { ok: boolean; message?: string };
+export type AdminResult = { ok: boolean; message?: string; setup?: SetupNotice };
 
 /** Every action re-checks the admin role server-side (spec §5). */
 
@@ -56,8 +58,9 @@ export async function setVideoStatus(input: unknown): Promise<AdminResult> {
 }
 
 /** Where the browser should send the file: Mux, or this app. */
-export async function requestUploadTarget(): Promise<UploadTarget> {
+export async function requestUploadTarget(): Promise<UploadTarget | { setup: SetupNotice }> {
   await requireAdmin();
+  if (muxGaps().length > 0) return { setup: videoNotice() };
   return createVideoProvider().createUpload();
 }
 

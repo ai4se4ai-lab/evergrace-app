@@ -32,10 +32,13 @@ export const env = {
   stripe: {
     secretKey: optional("STRIPE_SECRET_KEY"),
     webhookSecret: optional("STRIPE_WEBHOOK_SECRET"),
-    priceMember: optional("STRIPE_PRICE_MEMBER"),
-    pricePremium: optional("STRIPE_PRICE_PREMIUM"),
+    // The older names on the right still work.
+    priceMember: optional("STRIPE_PRO_MONTHLY_PRICE_ID") ?? optional("STRIPE_PRICE_MEMBER"),
+    pricePremium: optional("STRIPE_PROPLUS_MONTHLY_PRICE_ID") ?? optional("STRIPE_PRICE_PREMIUM"),
     apiBase: optional("STRIPE_API_BASE") ?? "https://api.stripe.com/v1",
   },
+  /** Free upgrades for trying the site out. Ignored once Stripe is set up. */
+  billingTestMode: optional("BILLING_TEST_MODE") === "true",
   mux: {
     tokenId: optional("MUX_TOKEN_ID"),
     tokenSecret: optional("MUX_TOKEN_SECRET"),
@@ -49,8 +52,48 @@ export const env = {
 
 export const isProduction = process.env.NODE_ENV === "production";
 
-export const emailConfigured = Boolean(env.email.smtpHost);
-export const stripeConfigured = Boolean(env.stripe.secretKey && env.stripe.priceMember);
+type Settings = Record<string, string | undefined>;
+const missing = (settings: Settings) => Object.keys(settings).filter((name) => !settings[name]);
+
+/** Names of the settings still needed before email can be sent. */
+export function emailGaps(email: typeof env.email = env.email): string[] {
+  return missing({
+    SMTP_HOST: email.smtpHost,
+    // A server may need no sign-in at all, but a name without a password never works.
+    ...(email.smtpHost && !email.smtpUser && !email.smtpPass
+      ? {}
+      : { SMTP_USER: email.smtpUser, SMTP_PASS: email.smtpPass }),
+  });
+}
+
+/**
+ * Names of the settings still needed before anyone can pay. The webhook secret
+ * counts: without it a member would pay and never get their plan.
+ */
+export function stripeGaps(stripe: typeof env.stripe = env.stripe): string[] {
+  return missing({
+    STRIPE_SECRET_KEY: stripe.secretKey,
+    STRIPE_WEBHOOK_SECRET: stripe.webhookSecret,
+    STRIPE_PRO_MONTHLY_PRICE_ID: stripe.priceMember,
+    STRIPE_PROPLUS_MONTHLY_PRICE_ID: stripe.pricePremium,
+  });
+}
+
+/** Names of the settings Mux still needs, once it has been started on. */
+export function muxGaps(mux: typeof env.mux = env.mux): string[] {
+  const gaps = missing({
+    MUX_TOKEN_ID: mux.tokenId,
+    MUX_TOKEN_SECRET: mux.tokenSecret,
+    MUX_WEBHOOK_SECRET: mux.webhookSecret,
+    MUX_SIGNING_KEY_ID: mux.signingKeyId,
+    MUX_SIGNING_PRIVATE_KEY: mux.signingKey,
+  });
+  // None at all is a choice: videos are kept on this server.
+  return gaps.length === 5 ? [] : gaps;
+}
+
+export const emailConfigured = emailGaps().length === 0;
+export const stripeConfigured = stripeGaps().length === 0;
 export const muxConfigured = Boolean(env.mux.tokenId && env.mux.tokenSecret);
 
 export function validateBootEnv(input: {

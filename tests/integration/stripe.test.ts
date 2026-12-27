@@ -158,3 +158,11 @@ describe("checkout", () => {
     expect(await planOf(person.id)).toBe("BASIC");
   });
 });
+
+it("says payments aren't set up when Stripe refuses our key, but not when it is merely down", async () => {
+  await fx.signInAs(await fx.member());
+  const answer = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 401 }));
+  expect(await startPlanChange({ plan: "MEMBER" })).toHaveProperty("setup.title");
+  answer.mockResolvedValue(new Response("{}", { status: 500 }));
+  await expect(startPlanChange({ plan: "MEMBER" })).rejects.toThrow("500");
+});

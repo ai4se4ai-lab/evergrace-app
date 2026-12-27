@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { LogoMark } from "@/components/logo";
 import { MagicLinkForm } from "@/components/magic-link-form";
 import { getViewer } from "@/lib/auth";
 import { safePath } from "@/lib/urls";
@@ -25,12 +26,7 @@ export default async function LoginPage({
   return (
     <main className="mx-auto max-w-[520px] px-7 pb-[90px] pt-16">
       <div className="rounded-[20px] border-2 border-line bg-surface px-10 py-11 text-center">
-        <div
-          className="mx-auto mb-[22px] flex h-[60px] w-[60px] items-center justify-center rounded-2xl bg-accent text-[1.6em] font-bold text-white"
-          aria-hidden
-        >
-          道
-        </div>
+        <LogoMark className="mx-auto mb-[22px] block h-[68px] w-[68px]" />
         <h1 className="m-0 mb-3 text-[2.2em]">Welcome back</h1>
         <p className="mx-auto mb-[30px] max-w-[40ch] text-[1.2em] text-muted">
           Enter your email and we’ll send you a magic link to sign in — no password needed.

@@ -1,6 +1,14 @@
 import Link from "next/link";
 
-export type ActionOutcome = { ok: boolean; message?: string; devUrl?: string } | null;
+import { SetupDialog } from "@/components/setup-dialog";
+import type { SetupNotice } from "@/lib/setup";
+
+export type ActionOutcome = {
+  ok: boolean;
+  message?: string;
+  devUrl?: string;
+  setup?: SetupNotice;
+} | null;
 
 export function ActionMessage({ outcome }: { outcome: ActionOutcome }) {
   if (!outcome?.message) return null;
@@ -14,6 +22,7 @@ export function ActionMessage({ outcome }: { outcome: ActionOutcome }) {
           Open the link (local mode)
         </Link>
       ) : null}
+      <SetupDialog notice={outcome.setup} />
     </div>
   );
 }

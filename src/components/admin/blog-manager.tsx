@@ -76,6 +76,8 @@ export function BlogManager({
                   </span>
                   <span className="text-[0.92em] text-muted">
                     {post.publishedAt.toLocaleDateString("en-US", {
+                      // As the server draws it, wherever the reader is.
+                      timeZone: "UTC",
                       month: "short",
                       day: "numeric",
                       year: "numeric",

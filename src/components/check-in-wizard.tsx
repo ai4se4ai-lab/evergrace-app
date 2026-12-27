@@ -6,11 +6,13 @@ import { useEffect, useRef, useState, useTransition } from "react";
 
 import { createAccountFromCheckIn, submitHealthCheckIn } from "@/actions/onboarding";
 import { CheckIcon } from "@/components/icons";
+import { SetupDialog } from "@/components/setup-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { healthQuestions } from "@/content/site";
 import { TRACK_DESCRIPTION, TRACK_LABEL, type Track } from "@/lib/domain";
 import { keepFields } from "@/lib/keep-fields";
+import type { SetupNotice } from "@/lib/setup";
 import { cn } from "@/lib/utils";
 
 type Answers = Partial<Record<string, string>>;
@@ -172,6 +174,7 @@ function ResultPanel({ track, signedIn }: { track: Track; signedIn: boolean }) {
     message?: string;
     devUrl?: string;
     error?: string;
+    setup?: SetupNotice;
   }>({});
   const [pending, startTransition] = useTransition();
 
@@ -179,15 +182,16 @@ function ResultPanel({ track, signedIn }: { track: Track; signedIn: boolean }) {
     startTransition(async () => {
       const result = await createAccountFromCheckIn(null, formData);
       if (!result.ok) {
-        setState({ error: result.fieldErrors?.email ?? result.fieldErrors?.age ?? result.message ?? "Please check your email address." });
+        setState({ error: result.fieldErrors?.email ?? result.fieldErrors?.age ?? result.message ?? "Please check your email address.", setup: result.setup });
         return;
       }
-      setState({ message: result.message, devUrl: result.devUrl });
+      setState({ message: result.message, devUrl: result.devUrl, setup: result.setup });
     });
   }
 
   return (
     <section className="animate-fadeup rounded-[20px] border-2 border-line bg-surface px-10 py-12 text-center">
+      <SetupDialog notice={state.setup} />
       <div className="animate-pop mx-auto mb-[22px] flex h-[88px] w-[88px] items-center justify-center rounded-full bg-success-soft">
         <CheckIcon size={46} className="text-success" />
       </div>

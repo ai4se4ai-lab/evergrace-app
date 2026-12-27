@@ -1,13 +1,14 @@
 # Integrations
 
-Everything works without third-party accounts. Setting the variables below
-switches a part over; nothing else changes. `/admin/settings` shows which are live.
+The site runs without third-party accounts. Setting the variables below
+switches a part over. Where a feature cannot work without them, a gray dialog
+says so ([`src/lib/setup.ts`](../src/lib/setup.ts)); staff also see which are missing. `/admin/settings` shows which are live.
 
 | Part | Without keys | With keys |
 |---|---|---|
-| Email | Compose: a local mailbox. Otherwise printed, with the link on the page (development only) | SMTP |
-| Payments | Plan changes are free and say so; periods, renewals and invoices still work | Stripe |
-| Video | Files in `MEDIA_ROOT`, processed by ffmpeg | Mux |
+| Email | Compose: a local mailbox. Otherwise printed, and a dialog says nothing was sent; in development the link is on the page too | SMTP |
+| Payments | A dialog says payments are not set up. `BILLING_TEST_MODE=true` makes upgrades free instead, for testing | Stripe |
+| Video | Files in `MEDIA_ROOT`, processed by ffmpeg. Partly set: uploads are refused, with a dialog | Mux |
 | Errors | Server log | Sentry |
 
 Providers are chosen by two factories: `createBillingProvider`
@@ -23,6 +24,10 @@ Providers are chosen by two factories: `createBillingProvider`
 Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, and
 `SMTP_SECURE=true` for port 465. Any SMTP provider works.
 
+Every message uses one template, [`src/lib/email-template.ts`](../src/lib/email-template.ts),
+which makes both the designed and the plain-text version. The logo travels inside
+the message, so it shows without fetching anything.
+
 Sign-in, invitation and reset messages are sent at once. Notification emails are
 opt-in, go through the event queue with retries, and carry an unsubscribe link.
 
@@ -31,9 +36,13 @@ opt-in, go through the event queue with retries, and carry an unsubscribe link.
 ```
 STRIPE_SECRET_KEY=sk_...
 STRIPE_WEBHOOK_SECRET=whsec_...
-STRIPE_PRICE_MEMBER=price_...      # $9 a month
-STRIPE_PRICE_PREMIUM=price_...     # $19 a month
+STRIPE_PRO_MONTHLY_PRICE_ID=price_...       # Member, $9 a month
+STRIPE_PROPLUS_MONTHLY_PRICE_ID=price_...   # Premium, $19 a month
 ```
+
+All four are needed. The older names `STRIPE_PRICE_MEMBER` and
+`STRIPE_PRICE_PREMIUM` still work. `STRIPE_PUBLISHABLE_KEY` and the yearly price
+ids are placeholders: the app has no yearly plans yet.
 
 Point a webhook at `/api/stripe/webhook` for `checkout.session.completed`,
 `customer.subscription.created`, `customer.subscription.updated`,

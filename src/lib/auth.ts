@@ -174,7 +174,7 @@ export async function issueMagicLink(
   });
 
   const url = `${env.appUrl}/api/auth/callback?token=${token}`;
-  const { delivered } = await sendEmail(magicLinkEmail(email, url));
+  const { delivered } = await sendEmail(magicLinkEmail(email, url, Boolean(options.pending)));
   return {
     delivered,
     devUrl: delivered || process.env.NODE_ENV === "production" ? undefined : url,
@@ -294,7 +294,7 @@ export async function issueStaffToken(
   });
 
   const url = `${env.appUrl}/admin/set-password?token=${token}`;
-  const { delivered } = await sendEmail(staffTokenEmail(email, url, purpose, hours));
+  const { delivered } = await sendEmail(staffTokenEmail(email, url, purpose, hours, name));
   return {
     delivered,
     devUrl: delivered || process.env.NODE_ENV === "production" ? undefined : url,

@@ -1,3 +1,4 @@
+import { renderEmail, type EmailContent } from "../email-template";
 import { env } from "../env";
 import { prisma } from "../db";
 import { sendEmail } from "../mail";
@@ -101,22 +102,23 @@ const emailFanOut: Subscriber = {
         data: batch.map((person) => {
           const title = person.notification.title ?? video?.title ?? "";
           const link = video ? `${env.appUrl}/library/${video.slug}` : `${env.appUrl}/notifications`;
+          const firstName = person.name?.split(" ")[0];
+          const content: EmailContent = {
+            preview: person.notification.reason.slice(0, 140),
+            label: !video ? "Announcement" : event.type === "VIDEO_UPDATED" ? "Updated video" : "New video",
+            heading: title,
+            greeting: firstName ? `Hello ${firstName},` : "Hello,",
+            paragraphs: [person.notification.reason],
+            button: { label: video ? "Watch the video" : "Open EverGrace", url: link },
+            unsubscribeUrl: unsubscribeUrl(person.id),
+          };
           return {
             type: "EMAIL_REQUESTED",
             dedupeKey: `email:${person.notification.dedupeKey}:${person.id}`,
             payload: {
               to: person.email,
               subject: video ? `${title}: ${person.notification.reason}` : title,
-              text: [
-                `Hello ${person.name?.split(" ")[0] ?? "there"},`,
-                "",
-                title,
-                person.notification.reason,
-                "",
-                `Open it here: ${link}`,
-                "",
-                `You asked for these emails. To stop them: ${unsubscribeUrl(person.id)}`,
-              ].join("\n"),
+              content,
             },
           };
         }),
@@ -133,7 +135,8 @@ const emailSender: Subscriber = {
   handles: ["EMAIL_REQUESTED"],
   async handle({ event }) {
     if (event.type !== "EMAIL_REQUESTED") return 0;
-    await sendEmail(event);
+    const { to, subject, text = "", content } = event;
+    await sendEmail({ to, subject, ...(content ? renderEmail(content) : { text }) });
     return 1;
   },
 };

@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { confirmLocalPlanChange } from "@/actions/billing";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { getViewer } from "@/lib/auth";
-import { billing } from "@/lib/billing";
+import { billing, upgradesAvailable } from "@/lib/billing";
 import { prisma } from "@/lib/db";
 import { PLAN_LABEL, PLAN_PRICE, PLAN_UNLOCKS, planRank, PLANS, type Plan } from "@/lib/domain";
 import { safePath } from "@/lib/urls";
@@ -12,7 +12,8 @@ import { safePath } from "@/lib/urls";
 export const metadata: Metadata = { title: "Confirm your plan" };
 
 /**
- * Stand-in for Stripe Checkout when Stripe is not configured. The plan is still
+ * Stand-in for Stripe when it is not configured: upgrades in test mode, and
+ * moving down at any time. The plan is still
  * only written by the billing layer, never by the client.
  */
 export default async function ConfirmPlanPage({
@@ -31,6 +32,7 @@ export default async function ConfirmPlanPage({
   const returnTo = safePath(params.returnTo) ?? undefined;
 
   const upgrade = planRank(plan) > planRank(viewer.plan);
+  if (upgrade && !upgradesAvailable) redirect("/account");
   const subscription = await prisma.subscription.findUnique({ where: { userId: viewer.id } });
   const paidUntil = subscription?.provider === "local" ? subscription.currentPeriodEnd : null;
 
@@ -55,9 +57,11 @@ export default async function ConfirmPlanPage({
               ? `You keep ${PLAN_LABEL[viewer.plan]} until ${paidUntil.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}, then move to ${PLAN_LABEL[plan]}.`
               : "This takes effect straight away."}
         </p>
-        <p className="mb-8 rounded-control border-2 border-[var(--notice-line)] bg-[var(--notice-bg)] px-4 py-3 text-[var(--notice-fg)]">
-          Test billing: this site isn’t connected to a payment provider, so no money is taken.
-        </p>
+        {upgradesAvailable ? (
+          <p className="mb-8 rounded-control border-2 border-[var(--notice-line)] bg-[var(--notice-bg)] px-4 py-3 text-[var(--notice-fg)]">
+            Test billing: this site isn’t connected to a payment provider, so no money is taken.
+          </p>
+        ) : null}
 
         <form action={confirm} className="flex flex-wrap gap-3">
           <Button type="submit" size="lg">

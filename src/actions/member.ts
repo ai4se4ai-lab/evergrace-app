@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 
 import { destroySession, requireViewer, touchLastActive, type Viewer } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { emailConfigured } from "@/lib/env";
+import type { SetupNotice } from "@/lib/setup";
 import { canFollow, progressPercent } from "@/lib/domain";
 import { creditedSeconds, localDay, normalizeTimezone } from "@/lib/practice";
 import { lockFor } from "@/lib/queries";
@@ -19,7 +21,7 @@ import {
   savedVideoSchema,
 } from "@/lib/validation";
 
-export type ActionResult = { ok: boolean; message?: string };
+export type ActionResult = { ok: boolean; message?: string; setup?: SetupNotice };
 
 const NOT_AVAILABLE: ActionResult = { ok: false, message: "That video isn’t available to you." };
 
@@ -211,7 +213,18 @@ export async function updateNotificationSettings(input: unknown): Promise<Action
   const data = notificationSettingsSchema.parse(input);
   await prisma.user.update({ where: { id: viewer.id }, data });
   revalidatePath("/account");
-  return { ok: true, message: "Your notification choices are saved." };
+  return {
+    ok: true,
+    message: "Your notification choices are saved.",
+    setup:
+      data.notifyEmail && !emailConfigured
+        ? {
+            title: "We can’t send email yet",
+            message:
+              "Your choice is saved, but email hasn’t been set up on this site. Until it is, look for news under the bell at the top of the page.",
+          }
+        : undefined,
+  };
 }
 
 /** Everything tied to the member goes with them; the schema cascades. */

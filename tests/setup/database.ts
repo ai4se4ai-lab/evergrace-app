@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, expect, vi } from "vitest";
@@ -18,10 +18,16 @@ Object.assign(process.env, {
   APP_URL: "http://localhost:3000",
   AUTH_SECRET: "test-secret",
   CRON_SECRET: "test-cron-secret",
+  BILLING_TEST_MODE: "true",
 });
-// A developer's .env must not reach real services from a test.
+// A developer's .env must not reach real services from a test. Blank rather than
+// deleted: Prisma loads .env by itself, and fills in whatever is not there.
+for (const line of readFileSync(".env.example", "utf8").split("\n")) {
+  const name = /^((?:SMTP|STRIPE|MUX|SENTRY)_\w+)=/.exec(line)?.[1];
+  if (name) process.env[name] = "";
+}
 for (const name of Object.keys(process.env)) {
-  if (/^(SMTP|STRIPE|MUX)_/.test(name)) delete process.env[name];
+  if (/^(SMTP|STRIPE|MUX|SENTRY)_/.test(name)) process.env[name] = "";
 }
 
 /** What a request carries, for code that reads next/headers. */

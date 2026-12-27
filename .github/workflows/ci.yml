@@ -23,6 +23,8 @@ permissions:
   contents: read
 
 env:
+  # The plan tests upgrade without Stripe.
+  BILLING_TEST_MODE: "true"
   NODE_VERSION: "22.24.0"
   APP_IMAGE: evergrace-app:ci
   MIGRATE_IMAGE: evergrace-migrate:ci

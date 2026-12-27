@@ -6,6 +6,8 @@ import { audit } from "@/lib/audit";
 import { issueStaffToken, normalizeEmail, requireAdmin } from "@/lib/auth";
 import { BillingError, grantComplimentaryPlan } from "@/lib/billing/service";
 import { prisma } from "@/lib/db";
+import { emailConfigured } from "@/lib/env";
+import { emailFailureNotice, staffEmailNotice } from "@/lib/setup";
 import { PLAN_LABEL, PLANS, type Plan } from "@/lib/domain";
 import { dispatchNow, publish, retryEvent } from "@/lib/events/outbox";
 import { announcementSchema, staffInviteSchema } from "@/lib/validation";
@@ -79,7 +81,18 @@ export async function inviteStaff(input: unknown): Promise<AdminResult & { devUr
     link = await issueStaffToken("INVITE", email, parsed.data.name);
   } catch (error) {
     console.error("[staff] invitation email failed:", error);
-    return { ok: false, message: "The invitation email couldn’t be sent. Check the email settings and try again." };
+    return {
+      ok: false,
+      message: "The invitation email couldn’t be sent. Check the email settings and try again.",
+      setup: emailFailureNotice(error)
+        ? {
+            title: "The email settings aren’t working",
+            message:
+              "The mail server couldn’t be reached by that name, or refused the user name and password. Check these settings; the server’s log has the details.",
+            settings: ["SMTP_HOST", "SMTP_USER", "SMTP_PASS"],
+          }
+        : undefined,
+    };
   }
   const { delivered, devUrl } = link;
   await audit(staff, "Invited staff", email);
@@ -89,7 +102,12 @@ export async function inviteStaff(input: unknown): Promise<AdminResult & { devUr
     devUrl,
     message: delivered
       ? `Invitation sent to ${email}. It works for 72 hours.`
-      : "Email isn’t set up, so the invitation link was written to the server log.",
+      : "The invitation was made, but not emailed.",
+    setup: delivered
+      ? undefined
+      : staffEmailNotice(
+          "The invitation was made, but no email was sent. Its link is in the server’s log. Once email is set up, cancel this invitation and send it again.",
+        ),
   };
 }
 
@@ -154,7 +172,15 @@ export async function sendAnnouncement(input: unknown): Promise<AdminResult> {
   const results = await dispatchNow(eventId);
   await audit(staff, "Sent an announcement", title, audienceLabel);
   revalidatePath("/admin/announcements");
-  return { ok: true, message: `Sent to ${results["in-app"] ?? 0} member(s).` };
+  return {
+    ok: true,
+    message: `Sent to ${results["in-app"] ?? 0} member(s).`,
+    setup: emailConfigured
+      ? undefined
+      : staffEmailNotice(
+          "The announcement is in members’ notifications, but those who asked for email won’t get one.",
+        ),
+  };
 }
 
 export async function retryDelivery(eventId: string): Promise<AdminResult> {

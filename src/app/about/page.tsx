@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { ReadAloudHeading } from "@/components/preferences-provider";
+import { TeamShowcase } from "@/components/team-showcase";
 import { Eyebrow } from "@/components/ui/badge";
 import { Poster } from "@/components/ui/poster";
 import { aboutPillars } from "@/content/site";
@@ -32,6 +33,11 @@ export default async function AboutPage() {
           confidence of traditional martial arts and rebuild them — gentle, safe, and accessible —
           for practicing at home at any ability.
         </p>
+        <Poster
+          src="/art/about.svg"
+          alt="Five older adults, two of them on chairs, stretch their arms up together outdoors at sunrise."
+          className="mt-10 aspect-video rounded-[20px] border-2 border-line"
+        />
       </section>
 
       <section className="mx-auto max-w-[1100px] px-7 py-10">
@@ -39,12 +45,15 @@ export default async function AboutPage() {
           {aboutPillars.map((pillar, index) => (
             <div
               key={pillar.title}
-              className="rounded-[18px] border-2 border-line bg-surface p-[30px]"
+              className="overflow-hidden rounded-[18px] border-2 border-line bg-surface"
             >
-              <div className="mb-1.5 text-[2.4em] font-bold text-accent">
-                {PILLAR_WORD[index] ?? pillar.title}
+              <Poster src={pillar.image} className="aspect-video" />
+              <div className="p-[30px]">
+                <div className="mb-1.5 text-[2.4em] font-bold text-accent">
+                  {PILLAR_WORD[index] ?? pillar.title}
+                </div>
+                <p className="m-0 text-[1.1em] text-muted">{pillar.body}</p>
               </div>
-              <p className="m-0 text-[1.1em] text-muted">{pillar.body}</p>
             </div>
           ))}
         </div>
@@ -56,34 +65,7 @@ export default async function AboutPage() {
           A team of instructors, nurses, designers, and researchers.
         </p>
 
-        <ul role="list" className="grid list-none gap-6 p-0 sm:grid-cols-2 lg:grid-cols-3">
-          {team.map((member) => (
-            <li
-              key={member.id}
-              className="flex flex-col overflow-hidden rounded-[18px] border-2 border-line bg-surface"
-            >
-              <Poster
-                src={member.photoUrl}
-                alt={`Portrait of ${member.name}`}
-                className="flex aspect-[4/5] items-center justify-center"
-              >
-                {member.photoUrl ? null : <span
-                  className="flex h-20 w-20 items-center justify-center rounded-full bg-accent text-[1.6em] font-extrabold text-white"
-                  aria-hidden
-                >
-                  {member.initials || member.name.slice(0, 2).toUpperCase()}
-                </span>}
-              </Poster>
-              <div className="px-[22px] pb-6 pt-5">
-                <h3 className="m-0 mb-1 text-[1.3em]">{member.name}</h3>
-                <div className="mb-3 text-[1.02em] font-semibold text-accent-dark">
-                  {member.role}
-                </div>
-                <p className="m-0 text-[1.08em] text-muted">{member.bio}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <TeamShowcase team={team} />
       </section>
     </main>
   );

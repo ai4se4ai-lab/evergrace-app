@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/icons";
 import { buttonClass } from "@/components/ui/button";
 import type { Feature } from "@/content/site";
+import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
 
 const AUTOPLAY_MS = 5000;
@@ -47,10 +48,20 @@ export function FeatureCarousel({ features }: { features: Feature[] }) {
           aria-live="polite"
           aria-atomic="true"
         >
-          <div className="placeholder-art relative flex min-h-[220px] items-center justify-center">
-            <span className="text-[7em] leading-none text-accent-dark" aria-hidden>
-              {active.icon}
-            </span>
+          {/* All stay loaded, so one fades into the next. */}
+          <div className="relative min-h-[240px]">
+            {features.map((feature, i) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={feature.image}
+                src={feature.image}
+                alt=""
+                className={cn(
+                  "absolute inset-0 h-full w-full object-cover transition-opacity duration-500 motion-reduce:transition-none",
+                  i !== index && "opacity-0",
+                )}
+              />
+            ))}
           </div>
 
           <div className="flex flex-col justify-center px-8 py-12 md:px-[46px]">
@@ -79,7 +90,7 @@ export function FeatureCarousel({ features }: { features: Feature[] }) {
           type="button"
           onClick={() => go(index - 1)}
           aria-label="Previous slide"
-          className="absolute left-4 top-1/2 flex h-[52px] w-[52px] -translate-y-1/2 items-center justify-center rounded-full border-2 border-line bg-surface text-fg shadow-[0_4px_14px_rgba(0,0,0,.12)]"
+          className="absolute left-4 top-[120px] flex h-[52px] w-[52px] -translate-y-1/2 md:top-1/2 items-center justify-center rounded-full border-2 border-line bg-surface text-fg shadow-[0_4px_14px_rgba(0,0,0,.12)]"
         >
           <ChevronLeftIcon />
         </button>
@@ -87,7 +98,7 @@ export function FeatureCarousel({ features }: { features: Feature[] }) {
           type="button"
           onClick={() => go(index + 1)}
           aria-label="Next slide"
-          className="absolute right-4 top-1/2 flex h-[52px] w-[52px] -translate-y-1/2 items-center justify-center rounded-full border-2 border-line bg-surface text-fg shadow-[0_4px_14px_rgba(0,0,0,.12)]"
+          className="absolute right-4 top-[120px] flex h-[52px] w-[52px] -translate-y-1/2 md:top-1/2 items-center justify-center rounded-full border-2 border-line bg-surface text-fg shadow-[0_4px_14px_rgba(0,0,0,.12)]"
         >
           <ChevronRightIcon size={24} />
         </button>
@@ -110,19 +121,4 @@ export function FeatureCarousel({ features }: { features: Feature[] }) {
       </div>
     </section>
   );
-}
-
-function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
-  const media = useRef<MediaQueryList | null>(null);
-
-  useEffect(() => {
-    media.current = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const apply = () => setReduced(Boolean(media.current?.matches));
-    apply();
-    media.current.addEventListener("change", apply);
-    return () => media.current?.removeEventListener("change", apply);
-  }, []);
-
-  return reduced;
 }

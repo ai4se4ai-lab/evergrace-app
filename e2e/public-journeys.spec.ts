@@ -122,3 +122,41 @@ test("the accessibility panel changes the root text size", async ({ page }) => {
   await page.getByRole("button", { name: /Large/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-text-size", "24");
 });
+
+test("the theme opens from its button, and changes at once for those who prefer less motion", async ({ page }) => {
+  await page.goto("/login");
+  const html = page.locator("html");
+  const reveals = () =>
+    page.evaluate(() => document.getAnimations().filter((a) => (a.effect as KeyframeEffect).pseudoElement === "::view-transition-new(root)").length);
+  const dark = page.getByRole("radio", { name: "Dark" });
+
+  await dark.click();
+  await expect.poll(reveals, { intervals: [20] }).toBe(1);
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await expect(html).not.toHaveAttribute("data-vt");
+  await expect(dark).toHaveAttribute("aria-checked", "true");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("radio", { name: "Light" }).click();
+  await expect(html).toHaveAttribute("data-theme", "light");
+  expect(await reveals()).toBe(0);
+});
+
+test("every picture on the public pages loads, and nothing is left without one", async ({ page }) => {
+  for (const path of ["/", "/about", "/blog", "/library", "/login", "/blog/meet-margaret-90-days-on-the-mat-at-74"]) {
+    await page.goto(path);
+    const pictures = page.locator("img");
+    expect(await pictures.count(), path).toBeGreaterThan(1);
+    for (const picture of await pictures.all()) {
+      await picture.scrollIntoViewIfNeeded();
+      const src = await picture.getAttribute("src");
+      await expect
+        .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth), { message: `${path} ${src}` })
+        .toBeGreaterThan(0);
+    }
+    await expect(page.locator(".placeholder-art:not(:has(img))"), path).toHaveCount(0);
+  }
+  // Demo items have a drawing of their own, not the one for their topic.
+  await page.goto("/blog");
+  await expect(page.locator('article img[src^="/art/post-"]')).toHaveCount(6);
+});

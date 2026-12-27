@@ -80,7 +80,7 @@ export function RosterTable({
                   <td className={td}>{row.sessions}</td>
                 ) : (
                   <td className={td}>
-                    {row.joined.toLocaleDateString("en-US", { month: "short", year: "numeric" })}
+                    {row.joined.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" })}
                   </td>
                 )}
                 <td className={td}>

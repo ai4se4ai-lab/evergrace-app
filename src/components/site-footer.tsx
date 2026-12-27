@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { LogoMark } from "@/components/logo";
 import { site } from "@/content/site";
 
 const LINKS = [
@@ -17,12 +18,7 @@ export function SiteFooter() {
       <div className="shell flex flex-wrap items-start justify-between gap-8 py-10">
         <div className="max-w-[38ch]">
           <div className="flex items-center gap-3">
-            <span
-              className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-[1.2em] font-bold text-white"
-              aria-hidden
-            >
-              道
-            </span>
+            <LogoMark />
             <span className="font-display text-[1.2em] font-extrabold">{site.name}</span>
           </div>
           <p className="mt-4 text-muted">

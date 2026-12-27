@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { AccessibilityPanel } from "@/components/accessibility-panel";
+import { LogoMark } from "@/components/logo";
 import { NotificationBell } from "@/components/notification-bell";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { ButtonLink } from "@/components/ui/button";
@@ -21,12 +22,7 @@ export function SiteHeader({ viewer }: { viewer: Viewer | null }) {
     // Pinned on wide screens only: wrapped on a phone it would cover 40% of the page.
     <header className="no-print z-40 flex flex-wrap items-center gap-3 border-b-2 border-line bg-surface px-4 py-3 md:sticky md:top-0 md:gap-5 md:px-7 md:py-4">
       <Link href="/" className="flex items-center gap-3">
-        <span
-          className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-[1.25em] font-bold text-white"
-          aria-hidden
-        >
-          道
-        </span>
+        <LogoMark />
         <span className="font-display text-[1.2em] font-extrabold">EverGrace</span>
       </Link>
 

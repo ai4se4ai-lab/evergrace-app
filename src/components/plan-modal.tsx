@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useMemo, useState, useTransitio
 
 import { startPlanChange } from "@/actions/billing";
 import { CheckIcon } from "@/components/icons";
+import { SetupDialog } from "@/components/setup-dialog";
 import { Button } from "@/components/ui/button";
 import {
   PLANS,
@@ -18,6 +19,7 @@ import {
 } from "@/lib/domain";
 import { lockMessage, upgradeMessage } from "@/lib/lock-copy";
 import type { Lock } from "@/lib/queries";
+import type { SetupNotice } from "@/lib/setup";
 import { cn } from "@/lib/utils";
 
 type LockedContext = { title: string; access: AccessLevel; lock: Lock; returnTo?: string };
@@ -84,6 +86,7 @@ function PlanModal({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [setup, setSetup] = useState<SetupNotice | null>(null);
 
   function choose(plan: Plan) {
     setError(null);
@@ -96,7 +99,8 @@ function PlanModal({
 
     startTransition(async () => {
       try {
-        await startPlanChange({ plan, returnTo: locked?.returnTo });
+        const result = await startPlanChange({ plan, returnTo: locked?.returnTo });
+        setSetup(result.setup);
       } catch (cause) {
         // `redirect()` throws by design; anything else is a real failure.
         unstable_rethrow(cause);
@@ -202,6 +206,7 @@ function PlanModal({
               You’ll be asked to sign in first — plans are tied to your account.
             </p>
           ) : null}
+          <SetupDialog notice={setup} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

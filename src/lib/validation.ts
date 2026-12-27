@@ -128,9 +128,10 @@ const webUrl = z
   .url("Enter a full https:// URL.")
   .refine((value) => /^https?:\/\//i.test(value), "Enter a full https:// URL.");
 const optionalWebUrl = webUrl.optional().or(z.literal(""));
-/** Either a web address or a picture uploaded here. */
+/** A web address, a picture uploaded here, or one of the drawings in public/art. */
 const optionalImage = webUrl
   .or(z.string().regex(/^\/api\/images\/[a-f0-9-]{36}\.(png|jpg|webp)$/))
+  .or(z.string().regex(/^\/art\/[a-z0-9-]+\.svg$/))
   .optional()
   .or(z.literal(""));
 /** A calendar day; early access runs to the end of it. */
@@ -247,7 +248,10 @@ export const teamMemberSchema = z.object({
   id: z.string().optional(),
   name: z.string().trim().min(2, "Name the team member.").max(80),
   role: z.string().trim().min(2, "Give their role.").max(120),
+  position: z.string().trim().max(160).default(""),
   bio: z.string().trim().min(10, "Write a short bio.").max(600),
+  background: z.string().trim().max(300).default(""),
+  focus: z.string().trim().max(200).default(""),
   initials: z.string().trim().max(3).optional(),
   photoUrl: optionalImage,
 });

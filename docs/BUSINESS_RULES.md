@@ -125,5 +125,6 @@ write a note with an edit. Republishing a video does not announce it again.
 - **Late payment:** keeps access while Stripe retries. `unpaid` or `canceled` returns to Basic.
 - **Given by staff:** has no end date, and is refused over a live Stripe subscription.
 
-Without Stripe every plan is free, and the site says so. Rules:
+Without Stripe nobody can upgrade, and a dialog says why; moving down still
+works. `BILLING_TEST_MODE=true` makes upgrades free, for testing. Rules:
 [`src/lib/billing/rules.ts`](../src/lib/billing/rules.ts).

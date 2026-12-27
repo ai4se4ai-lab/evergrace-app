@@ -86,7 +86,8 @@ test("a file that is not a video fails with a reason", async ({ page }) => {
   });
   await page.getByLabel("Title").fill(title);
   await page.getByRole("button", { name: "Create video" }).click();
-  await expect(page).toHaveURL(/\/admin\/videos/);
+  // The end matters: the upload page itself is /admin/videos/upload.
+  await expect(page).toHaveURL(/\/admin\/videos$/);
   const row = page.getByRole("row", { name: new RegExp(title) });
   await expect(async () => {
     await page.goto("/admin/videos");

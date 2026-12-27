@@ -23,7 +23,7 @@ const COLOURS: Record<string, [number, number, number]> = {
   Safety: [146, 104, 24],
 };
 
-export type Footage = { mediaKey?: string; thumbnailUrl?: string };
+export type Footage = { mediaKey?: string };
 
 export async function createFootage(
   slug: string,
@@ -31,21 +31,14 @@ export async function createFootage(
   seconds: number,
 ): Promise<Footage> {
   const mediaKey = `${idFor(`video:${slug}`)}.mp4`;
-  const poster = `${idFor(`poster:${slug}`)}.jpg`;
   const target = mediaPath("videos", mediaKey);
-  const picture = mediaPath("images", poster);
-  const result = { mediaKey, thumbnailUrl: `/api/images/${poster}` };
-  if ((await exists(target)) && (await exists(picture))) return result;
+  if (await exists(target)) return { mediaKey };
 
   try {
     await mkdir(path.dirname(target), { recursive: true });
-    await mkdir(path.dirname(picture), { recursive: true });
     const colour = COLOURS[category] ?? COLOURS.Balance;
 
     const raw = ["-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${WIDTH}x${HEIGHT}`];
-    await ffmpeg([...raw, "-i", "pipe:0", "-frames:v", "1", "-q:v", "4", picture], [
-      frame(4, colour),
-    ]);
 
     // One breath is encoded, then repeated without re-encoding.
     const cycle = `${target}.cycle.mp4`;
@@ -76,7 +69,7 @@ export async function createFootage(
     ]);
     await rename(partial, target);
     await rm(cycle, { force: true });
-    return result;
+    return { mediaKey };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     console.warn(`  ffmpeg is not installed, so “${slug}” has no footage.`);

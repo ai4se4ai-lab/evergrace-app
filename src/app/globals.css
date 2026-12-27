@@ -25,6 +25,9 @@
   --notice-bg: #fbf3e8;
   --notice-line: #e8d3b0;
   --notice-fg: #7a5a2a;
+  --setup-bg: #e4e4e4;
+  --setup-line: #b5b5b5;
+  --setup-fg: #262626;
 
   /* Image placeholder hatching used wherever photography will go. */
   --ph: repeating-linear-gradient(45deg, #e7ded0, #e7ded0 14px, #ded4c4 14px, #ded4c4 28px);
@@ -54,6 +57,9 @@
   --notice-bg: #33291c;
   --notice-line: #5c4a2c;
   --notice-fg: #e8c99a;
+  --setup-bg: #3a3a3a;
+  --setup-line: #5c5c5c;
+  --setup-fg: #f2f2f2;
 
   --ph: repeating-linear-gradient(45deg, #37322c, #37322c 14px, #302b26 14px, #302b26 28px);
 
@@ -80,6 +86,9 @@
   --notice-bg: #fff4d6;
   --notice-line: #000000;
   --notice-fg: #3d2a00;
+  --setup-bg: #e4e4e4;
+  --setup-line: #000000;
+  --setup-fg: #000000;
 }
 
 [data-text-size="16"] { font-size: 16px; }
@@ -227,6 +236,19 @@ input[type="range"]::-moz-range-thumb {
 
 .animate-fadeup {
   animation: fadeup 0.22s ease;
+}
+
+/* Theme change: the new colors open from the button (src/lib/theme-reveal.ts),
+   so the browser's own cross-fade is off. */
+html[data-vt="theme"]::view-transition-old(root),
+html[data-vt="theme"]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Buttons fade their colors by themselves, and would lag behind the circle. */
+html[data-vt="theme"] * {
+  transition: none !important;
 }
 
 .animate-pop {

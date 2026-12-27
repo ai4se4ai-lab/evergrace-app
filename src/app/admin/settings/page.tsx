@@ -3,9 +3,9 @@ import Link from "next/link";
 
 import { Card } from "@/components/ui/card";
 import { requireStaffPage } from "@/lib/auth";
-import { billing } from "@/lib/billing";
+import { billing, upgradesAvailable } from "@/lib/billing";
 import { prisma } from "@/lib/db";
-import { emailConfigured, env, isProduction, muxConfigured, stripeConfigured } from "@/lib/env";
+import { emailConfigured, env, isProduction, muxConfigured, muxGaps, stripeConfigured } from "@/lib/env";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -44,15 +44,19 @@ export default async function AdminSettingsPage() {
       name: "Billing",
       live: stripeConfigured,
       liveLabel: "Stripe Checkout",
-      fallback: "Plan changes are applied by a local confirm page with no payment taken.",
-      consequence: "No money is collected; upgrades are free.",
-      variables: ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PRICE_MEMBER", "STRIPE_PRICE_PREMIUM"],
+      fallback: upgradesAvailable
+        ? "BILLING_TEST_MODE is on: upgrades are confirmed on a local page with no payment taken."
+        : "Members who choose a paid plan are told that payments aren’t set up.",
+      consequence: upgradesAvailable ? "No money is collected; upgrades are free." : "Nobody can upgrade until this is set.",
+      variables: ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PRO_MONTHLY_PRICE_ID", "STRIPE_PROPLUS_MONTHLY_PRICE_ID"],
     },
     {
       name: "Video hosting",
-      live: muxConfigured,
+      live: muxConfigured && muxGaps().length === 0,
       liveLabel: "Mux",
-      fallback: "Uploads are stored and processed on this server with ffmpeg.",
+      fallback: muxGaps().length
+        ? `Only partly set up, so uploads are refused. Missing: ${muxGaps().join(", ")}.`
+        : "Uploads are stored and processed on this server with ffmpeg.",
       consequence: "Members stream the original file at one quality. Back up the media volume.",
       variables: ["MUX_TOKEN_ID", "MUX_TOKEN_SECRET", "MUX_WEBHOOK_SECRET", "MUX_SIGNING_KEY_ID", "MUX_SIGNING_PRIVATE_KEY"],
     },
@@ -71,8 +75,8 @@ export default async function AdminSettingsPage() {
       <Card className="lg:col-span-2">
         <h2 className="m-0 mb-1 text-[1.4em]">Integrations</h2>
         <p className="m-0 mb-5 max-w-prose text-muted">
-          Each integration falls back to a documented local mode when its
-          credentials are absent, so nothing silently pretends to work. Set these
+          When its settings are absent, each integration uses a documented local
+          mode or says so on screen, so nothing silently pretends to work. Set these
           as environment variables and redeploy — see{" "}
           <code>docs/INTEGRATIONS.md</code>.
         </p>
@@ -122,7 +126,7 @@ export default async function AdminSettingsPage() {
         <dl className="m-0 grid gap-3">
           <Row term="Mode" value={isProduction ? "Production" : "Development"} />
           <Row term="Base URL" value={env.appUrl} />
-          <Row term="Billing provider" value={billing.name === "stripe" ? "Stripe" : "Test billing"} />
+          <Row term="Billing provider" value={billing.name === "stripe" ? "Stripe" : upgradesAvailable ? "Test billing" : "Not set up"} />
           <Row
             term="Auth secret"
             value={

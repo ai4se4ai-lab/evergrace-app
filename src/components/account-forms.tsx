@@ -11,6 +11,7 @@ import {
   updateProfile,
   type ActionResult,
 } from "@/actions/member";
+import { SetupDialog } from "@/components/setup-dialog";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 
@@ -36,12 +37,15 @@ function useAction() {
 function Outcome({ result }: { result: ActionResult | null }) {
   if (!result?.message) return null;
   return (
-    <p
-      role={result.ok ? "status" : "alert"}
-      className={`m-0 mt-4 font-semibold ${result.ok ? "text-success" : "text-warn"}`}
-    >
-      {result.message}
-    </p>
+    <>
+      <p
+        role={result.ok ? "status" : "alert"}
+        className={`m-0 mt-4 font-semibold ${result.ok ? "text-success" : "text-warn"}`}
+      >
+        {result.message}
+      </p>
+      <SetupDialog notice={result.setup} />
+    </>
   );
 }
 

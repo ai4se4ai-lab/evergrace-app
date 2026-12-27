@@ -20,6 +20,7 @@ import {
   type VideoStatus,
   wholeMinutes,
 } from "./domain";
+import { videoArt } from "./art";
 import { resolvePlayback, resolvePoster, type Playback } from "./media";
 import { localDay, streakFromDays, weeklyMinutes } from "./practice";
 import { serializeTranscript } from "./transcript";
@@ -123,7 +124,7 @@ function toCard(video: VideoRow, viewer: Viewer | null, percent = 0): VideoCard 
     durationSeconds: video.duration,
     access,
     status: video.status as VideoStatus,
-    thumbnailUrl: resolvePoster(video),
+    thumbnailUrl: resolvePoster(video) ?? videoArt(video.slug, video.category.name),
     metaLine: [
       INTENSITY_LABEL[intensity],
       STANCE_LABEL[stance],

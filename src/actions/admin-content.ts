@@ -207,7 +207,8 @@ export async function saveTeamMember(input: unknown): Promise<AdminResult> {
   await requireAdmin();
   const parsed = teamMemberSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
-  const { id, name, role, bio, initials, photoUrl } = parsed.data;
+  const { id, initials, photoUrl, ...details } = parsed.data;
+  const { name } = details;
 
   // Fall back to initials derived from the name, so the placeholder avatar always
   // has something to show.
@@ -216,14 +217,12 @@ export async function saveTeamMember(input: unknown): Promise<AdminResult> {
   if (id) {
     await prisma.teamMember.update({
       where: { id },
-      data: { name, role, bio, initials: resolvedInitials, photoUrl: photoUrl || null },
+      data: { ...details, initials: resolvedInitials, photoUrl: photoUrl || null },
     });
   } else {
     await prisma.teamMember.create({
       data: {
-        name,
-        role,
-        bio,
+        ...details,
         initials: resolvedInitials,
         photoUrl: photoUrl || null,
         order: await prisma.teamMember.count(),

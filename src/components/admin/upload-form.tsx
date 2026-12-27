@@ -7,6 +7,7 @@ import { createVideo, requestUploadTarget } from "@/actions/admin";
 import { ImageField } from "@/components/admin/image-field";
 import { sendFile } from "@/components/admin/upload";
 import { UploadIcon } from "@/components/icons";
+import { SetupDialog } from "@/components/setup-dialog";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import {
@@ -17,6 +18,7 @@ import {
   STANCES,
   STANCE_LABEL,
 } from "@/lib/domain";
+import type { SetupNotice } from "@/lib/setup";
 
 type Option = { id: string; name: string };
 
@@ -39,6 +41,7 @@ export function UploadForm({
   const [pending, startTransition] = useTransition();
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [setup, setSetup] = useState<SetupNotice | null>(null);
   const [source, setSource] = useState<"file" | "link">("file");
   const [progress, setProgress] = useState<number | null>(null);
 
@@ -58,6 +61,10 @@ export function UploadForm({
         }
         try {
           const target = await requestUploadTarget();
+          if ("setup" in target) {
+            setSetup(target.setup);
+            return;
+          }
           setProgress(0);
           const answer = await sendFile<{ mediaKey?: string }>(target.uploadUrl, file, setProgress);
           uploadId = target.uploadId;
@@ -106,6 +113,7 @@ export function UploadForm({
         submit(new FormData(event.currentTarget));
       }}
     >
+      <SetupDialog notice={setup} />
       <fieldset className="mb-4 flex flex-wrap gap-5 border-0 p-0">
         <legend className="mb-2 font-semibold">Where is the video?</legend>
         {(

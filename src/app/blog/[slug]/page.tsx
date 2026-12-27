@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { ReadAloudHeading } from "@/components/preferences-provider";
 import { Eyebrow } from "@/components/ui/badge";
 import { Poster } from "@/components/ui/poster";
+import { postArt } from "@/lib/art";
 import { prisma } from "@/lib/db";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -45,9 +46,10 @@ export default async function BlogPostPage({ params }: Params) {
         · {post.readMinutes} min read
       </p>
 
-      {post.thumbnailUrl ? (
-        <Poster src={post.thumbnailUrl} className="mb-9 h-[280px] rounded-[18px] border-2 border-line" />
-      ) : null}
+      <Poster
+        src={post.thumbnailUrl ?? postArt(post.slug, post.category)}
+        className="mb-9 aspect-video rounded-[18px] border-2 border-line"
+      />
 
       <div className="max-w-prose text-[1.15em] leading-relaxed">
         {post.body.split(/\n{2,}/).map((paragraph, index) => (

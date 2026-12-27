@@ -19,7 +19,10 @@ export default async function AdminTeamPage() {
           id: row.id,
           name: row.name,
           role: row.role,
+          position: row.position,
           bio: row.bio,
+          background: row.background,
+          focus: row.focus,
           initials: row.initials,
           photoUrl: row.photoUrl,
         }))}

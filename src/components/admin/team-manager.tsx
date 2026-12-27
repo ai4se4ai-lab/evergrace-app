@@ -15,7 +15,10 @@ export type TeamRow = {
   id: string;
   name: string;
   role: string;
+  position: string;
   bio: string;
+  background: string;
+  focus: string;
   initials: string;
   photoUrl: string | null;
 };
@@ -83,6 +86,9 @@ export function TeamManager({ team }: { team: TeamRow[] }) {
                 <div className="text-[1.15em] font-bold">{row.name}</div>
                 <div className="font-semibold text-accent-dark">{row.role}</div>
                 <p className="m-0 mt-1 text-muted">{row.bio}</p>
+                {row.position && row.background && row.focus ? null : (
+                  <p className="m-0 mt-1 font-semibold text-warn">Some details are missing.</p>
+                )}
               </div>
 
               <div className="flex flex-wrap gap-2">
@@ -158,7 +164,10 @@ function TeamDialog({
         id: member?.id,
         name: formData.get("name"),
         role: formData.get("role"),
+        position: formData.get("position"),
         bio: formData.get("bio"),
+        background: formData.get("background"),
+        focus: formData.get("focus"),
         initials: formData.get("initials") || undefined,
         photoUrl: formData.get("photoUrl") || "",
       });
@@ -181,7 +190,7 @@ function TeamDialog({
             {isNew ? "New team member" : `Edit ${member?.name}`}
           </Dialog.Title>
           <Dialog.Description className="m-0 mb-6 text-muted">
-            Name, role, and a short line about what they do.
+            Fill in every line, so that everyone on the About page has the same details.
           </Dialog.Description>
 
           <form
@@ -205,8 +214,32 @@ function TeamDialog({
               />
             </Field>
 
-            <Field label="Bio" htmlFor="bio" className="mt-4">
-              <Textarea id="bio" name="bio" required rows={4} defaultValue={member?.bio ?? ""} />
+            <Field label="Position" htmlFor="position" className="mt-4" hint="Job title and department.">
+              <Input
+                id="position"
+                name="position"
+                maxLength={160}
+                defaultValue={member?.position ?? ""}
+                placeholder="Associate Professor · UFV School of Communication"
+              />
+            </Field>
+
+            <Field label="Bio" htmlFor="bio" className="mt-4" hint="What they do for EverGrace.">
+              <Textarea id="bio" name="bio" required rows={3} defaultValue={member?.bio ?? ""} />
+            </Field>
+
+            <Field label="Background" htmlFor="background" className="mt-4" hint="One sentence.">
+              <Textarea
+                id="background"
+                name="background"
+                maxLength={300}
+                rows={3}
+                defaultValue={member?.background ?? ""}
+              />
+            </Field>
+
+            <Field label="Expertise" htmlFor="focus" className="mt-4" hint="Separated by commas.">
+              <Input id="focus" name="focus" maxLength={200} defaultValue={member?.focus ?? ""} />
             </Field>
 
             <Field

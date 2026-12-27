@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 
 import { requestPasswordReset, setStaffPassword } from "@/actions/auth";
+import { SetupDialog } from "@/components/setup-dialog";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { keepFields } from "@/lib/keep-fields";
@@ -19,6 +20,7 @@ export function ForgotPasswordForm() {
             Open the link (local mode)
           </Link>
         ) : null}
+        <SetupDialog notice={state.setup} />
       </div>
     );
   }
@@ -30,6 +32,7 @@ export function ForgotPasswordForm() {
       <Button type="submit" variant="dark" size="lg" className="mt-5 w-full" disabled={pending}>
         {pending ? "Sending…" : "Send a reset link"}
       </Button>
+      <SetupDialog notice={state?.setup} />
     </form>
   );
 }

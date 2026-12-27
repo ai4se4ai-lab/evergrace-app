@@ -5,6 +5,7 @@ import { ReadAloudHeading } from "@/components/preferences-provider";
 import { Eyebrow } from "@/components/ui/badge";
 import { Poster } from "@/components/ui/poster";
 import { site } from "@/content/site";
+import { postArt } from "@/lib/art";
 import { prisma } from "@/lib/db";
 
 export const metadata: Metadata = { title: site.journal };
@@ -35,7 +36,7 @@ export default async function BlogIndexPage() {
             key={post.id}
             className="flex flex-col overflow-hidden rounded-[18px] border-2 border-line bg-surface transition-transform hover:-translate-y-[3px] hover:border-accent"
           >
-            <Poster src={post.thumbnailUrl} className="h-[150px]">
+            <Poster src={post.thumbnailUrl ?? postArt(post.slug, post.category)} className="h-[190px]">
               <span className="absolute left-3 top-3 rounded-full bg-accent px-3 py-[5px] text-[0.85em] font-semibold text-white">
                 {post.category}
               </span>

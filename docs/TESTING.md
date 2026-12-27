@@ -30,7 +30,7 @@ makes that a failure, as in CI.
 ## Smoke and end to end
 
 ```bash
-docker compose up -d --build --wait
+BILLING_TEST_MODE=true docker compose up -d --build --wait
 npx playwright install chrome
 npm run test:smoke
 npm run test:e2e

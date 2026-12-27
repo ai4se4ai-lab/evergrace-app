@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { getViewer, issueMagicLink, normalizeEmail, saveCheckIn } from "@/lib/auth";
 import { computeTrack, type Track } from "@/lib/domain";
 import { clientIp, withinLimit } from "@/lib/rate-limit";
+import { emailFailureNotice, emailNotice, type SetupNotice } from "@/lib/setup";
 import { healthCheckInSchema, signUpSchema } from "@/lib/validation";
 
 const PENDING_CHECKIN_COOKIE = "evergrace_pending_checkin";
@@ -53,7 +54,7 @@ export async function submitHealthCheckIn(input: unknown): Promise<CheckInResult
 export async function createAccountFromCheckIn(
   _prev: unknown,
   formData: FormData,
-): Promise<CheckInResult & { devUrl?: string }> {
+): Promise<CheckInResult & { devUrl?: string; setup?: SetupNotice }> {
   const parsed = signUpSchema.safeParse({
     email: formData.get("email"),
     name: formData.get("name") || undefined,
@@ -96,7 +97,18 @@ export async function createAccountFromCheckIn(
     });
   } catch (error) {
     console.error("[onboarding] sign-in email failed:", error);
-    return { ok: false, message: "We couldn’t send the email just now. Please try again in a minute." };
+    const setup = emailFailureNotice(error);
+    return setup
+      ? { ok: false, message: `${setup.title}.`, setup }
+      : { ok: false, message: "We couldn’t send the email just now. Please try again in a minute." };
+  }
+  // The answers are kept when nothing was sent, so they can try again.
+  if (!link.delivered && !link.devUrl) {
+    return {
+      ok: false,
+      message: "No email was sent, because email isn’t set up on this site yet.",
+      setup: emailNotice(),
+    };
   }
   store.delete(PENDING_CHECKIN_COOKIE);
   return {
@@ -105,9 +117,8 @@ export async function createAccountFromCheckIn(
     devUrl: link.devUrl,
     message: link.delivered
       ? `Open the link we sent to ${email} to finish. It expires in 20 minutes.`
-      : link.devUrl
-        ? "Local mode: no email was sent. Use the link below to open your dashboard."
-        : "Email isn’t set up on this site yet, so the link was written to the server log. Please ask staff for help.",
+      : "Local mode: no email was sent. Use the link below to open your dashboard.",
+    setup: link.delivered ? undefined : emailNotice(),
   };
 }
 

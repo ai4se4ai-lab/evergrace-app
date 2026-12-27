@@ -1,3 +1,4 @@
+import type { EmailContent } from "../email-template";
 export type AnnouncementAudience = "ALL" | "PLAN" | "CATEGORY";
 
 /** Everything the platform publishes. Payloads hold ids, not snapshots. */
@@ -13,7 +14,8 @@ export type DomainEvent =
       audience: AnnouncementAudience;
       audienceValue?: string;
     }
-  | { type: "EMAIL_REQUESTED"; to: string; subject: string; text: string; html?: string };
+  // `content` is laid out when it is sent, so the queue doesn't hold a page per person.
+  | { type: "EMAIL_REQUESTED"; to: string; subject: string; text?: string; content?: EmailContent };
 
 export type EventType = DomainEvent["type"];
 

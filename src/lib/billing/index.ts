@@ -1,6 +1,7 @@
 import { prisma } from "../db";
 import type { Plan } from "../domain";
-import { env } from "../env";
+import { env, stripeGaps } from "../env";
+import { PaymentSetupError } from "../setup";
 import { withQuery } from "../urls";
 
 /**
@@ -78,13 +79,21 @@ class StripeBilling implements BillingProvider {
       headers: { Authorization: `Bearer ${this.config.secretKey}` },
       body: new URLSearchParams(body),
     });
-    if (!response.ok) throw new Error(`Stripe ${path} failed (${response.status}).`);
+    if (!response.ok) {
+      const message = `Stripe ${path} failed (${response.status}).`;
+      // A wrong key or price. Anything else may work on another try.
+      if ([400, 401, 403, 404].includes(response.status)) throw new PaymentSetupError(message);
+      throw new Error(message);
+    }
     return (await response.json()) as { url: string };
   }
 }
 
 export function createBillingProvider(config: StripeConfig = env.stripe): BillingProvider {
-  return config.secretKey && config.priceMember ? new StripeBilling(config) : new LocalBilling();
+  return stripeGaps(config).length === 0 ? new StripeBilling(config) : new LocalBilling();
 }
 
 export const billing = createBillingProvider();
+
+/** Upgrades need Stripe, or the test mode that gives them away. */
+export const upgradesAvailable = billing.name === "stripe" || env.billingTestMode;

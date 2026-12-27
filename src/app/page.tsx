@@ -5,7 +5,9 @@ import { FeatureCarousel } from "@/components/feature-carousel";
 import { ReadAloudHeading } from "@/components/preferences-provider";
 import { ButtonLink } from "@/components/ui/button";
 import { Eyebrow } from "@/components/ui/badge";
+import { Poster } from "@/components/ui/poster";
 import { features, site, testimonials } from "@/content/site";
+import { categoryArt } from "@/lib/art";
 import { prisma } from "@/lib/db";
 
 // Reads content that only ever lives in Postgres, and the Docker build stage
@@ -131,10 +133,13 @@ export default async function LandingPage({
             <Link
               key={category.id}
               href={`/library?focus=${encodeURIComponent(category.name)}`}
-              className="flex min-h-[220px] flex-col justify-end rounded-[18px] border-2 border-line bg-surface p-6 transition-transform hover:-translate-y-[3px] hover:border-accent"
+              className="flex flex-col overflow-hidden rounded-[18px] border-2 border-line bg-surface transition-transform hover:-translate-y-[3px] hover:border-accent"
             >
-              <h3 className="m-0 mb-2 text-[1.5em] leading-tight">{category.name}</h3>
-              <p className="m-0 text-[1.02em] text-muted">{category.blurb}</p>
+              <Poster src={categoryArt(category.name)} className="aspect-video" />
+              <div className="p-6">
+                <h3 className="m-0 mb-2 text-[1.5em] leading-tight">{category.name}</h3>
+                <p className="m-0 text-[1.02em] text-muted">{category.blurb}</p>
+              </div>
             </Link>
           ))}
         </div>

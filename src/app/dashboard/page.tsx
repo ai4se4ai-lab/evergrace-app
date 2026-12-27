@@ -80,7 +80,7 @@ export default async function DashboardPage() {
         <div className="flex flex-col overflow-hidden rounded-[20px] border-2 border-line bg-surface">
           {data.suggested ? (
             <>
-              <Poster src={data.suggested.thumbnailUrl} className="h-[180px]">
+              <Poster src={data.suggested.thumbnailUrl} className="h-[280px]">
                 <span className="absolute left-4 top-4 rounded-full bg-accent px-3.5 py-1.5 text-[0.95em] font-semibold text-white">
                   Today’s suggested session
                 </span>

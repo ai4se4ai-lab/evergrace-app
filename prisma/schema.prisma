@@ -441,11 +441,17 @@ model BlogPost {
 }
 
 model TeamMember {
-  id       String  @id @default(cuid())
-  name     String
-  role     String
-  bio      String
-  photoUrl String?
-  initials String  @default("")
-  order    Int
+  id         String  @id @default(cuid())
+  name       String
+  /// What they do for EverGrace.
+  role       String
+  /// Their job title and department.
+  position   String  @default("")
+  bio        String
+  background String  @default("")
+  /// Areas of expertise, separated by commas.
+  focus      String  @default("")
+  photoUrl   String?
+  initials   String  @default("")
+  order      Int
 }

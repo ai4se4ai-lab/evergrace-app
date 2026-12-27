@@ -12,7 +12,9 @@ import {
   verifyAdminCredentials,
 } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { emailConfigured } from "@/lib/env";
 import { clientIp, isLimited, withinLimit } from "@/lib/rate-limit";
+import { emailFailureNotice, emailNotice, type SetupNotice } from "@/lib/setup";
 import { safePath } from "@/lib/urls";
 import { adminLoginSchema, emailSchema, passwordSchema } from "@/lib/validation";
 
@@ -34,6 +36,8 @@ export type FormState = {
   message?: string;
   /** Local-mode magic link, so sign-in works without a mailbox. */
   devUrl?: string;
+  /** Email isn’t set up; shown in a dialog. */
+  setup?: SetupNotice;
   fieldErrors?: Record<string, string>;
 };
 
@@ -56,21 +60,23 @@ export async function requestMagicLink(
     });
   } catch (error) {
     console.error("[auth] sign-in email failed:", error);
-    return { ok: false, message: "We couldn’t send the email just now. Please try again in a minute." };
+    const setup = emailFailureNotice(error);
+    return setup
+      ? { ok: false, message: setup.title + ".", setup }
+      : { ok: false, message: "We couldn’t send the email just now. Please try again in a minute." };
   }
+  if (!result.delivered) return notSent(result.devUrl);
   return {
     ok: true,
-    message: linkMessage(result, `We’ve sent a sign-in link to ${parsed.data}. It expires in 20 minutes.`),
-    devUrl: result.devUrl,
+    message: `We’ve sent a sign-in link to ${parsed.data}. It expires in 20 minutes.`,
   };
 }
 
-/** Says what really happened to the message, including when nothing was sent. */
-function linkMessage(result: { delivered: boolean; devUrl?: string }, sent: string): string {
-  if (result.delivered) return sent;
-  return result.devUrl
-    ? "Local mode: no email was sent. Use the link below."
-    : "Email isn’t set up on this site yet, so the link was written to the server log. Please ask staff for help.";
+/** Never says a message is on its way when none was sent. */
+function notSent(devUrl?: string): FormState {
+  return devUrl
+    ? { ok: true, message: "Local mode: no email was sent. Use the link below.", devUrl, setup: emailNotice() }
+    : { ok: false, message: "No email was sent, because email isn’t set up on this site yet.", setup: emailNotice() };
 }
 
 export async function adminSignIn(
@@ -127,10 +133,19 @@ export async function requestPasswordReset(
         return null;
       })
     : null;
+  // Said for every address, so it reveals nothing about this one.
+  if (!emailConfigured) {
+    const production = process.env.NODE_ENV === "production";
+    return {
+      ok: !production,
+      message: "No email was sent, because email isn’t set up on this site yet.",
+      devUrl: result?.devUrl,
+      setup: emailNotice(),
+    };
+  }
   return {
     ok: true,
     message: "If that address belongs to a staff account, a reset link is on its way. It expires in 1 hour.",
-    devUrl: result?.devUrl,
   };
 }
 

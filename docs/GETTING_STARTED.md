@@ -23,6 +23,11 @@ deletes the database and uploads.
 Needs Node 22.12 or newer, Docker (for the database), and ideally `ffmpeg`.
 Without ffmpeg the demo videos have no footage and uploads cannot be processed.
 
+The logo is in `public/` (`logo.svg`, `logo-on-dark.svg`, `logo-mark.svg`), and the
+drawings are in `public/art/`. To change a drawing, edit `scripts/draw-art.mjs` and
+run `node scripts/draw-art.mjs`. Videos and posts without a picture use the drawing
+for their topic (`src/lib/art.ts`); a picture added by staff replaces it.
+
 ```bash
 npm install
 cp .env.example .env
@@ -55,7 +60,8 @@ or `SEED=always docker compose up`. Running it again changes nobody's plan. Set
 
 1. **`/onboarding`**: answer the check-in with "Seated in a chair" to land on the Seated track.
 2. **`/library`**: search, filter and sort. Locked cards still say what a session involves.
-3. **Upgrade** a member from `/account`. Nothing is charged without Stripe keys.
+3. **Upgrade** a member from `/account`. Without Stripe keys this needs
+   `BILLING_TEST_MODE=true`, and nothing is charged.
 4. **`/dashboard`** as that member: follow *Breathing*.
 5. **`/admin/videos/upload`** in another browser: upload a clip in *Breathing*. When processing ends, the member's bell changes without a reload.
 6. **`/admin/reports`**: filter the roster, then download it as PDF or CSV.
