@@ -69,6 +69,7 @@ as a member.
 | [`admin.ts`](../src/actions/admin.ts) | `setVideoAccess`, `setVideoStatus`, `requestUploadTarget`, `createVideo`, `retryProcessing`, `saveLevel`, `deleteLevel`, `reorderLevels` |
 | [`admin-video.ts`](../src/actions/admin-video.ts) | `updateVideo`, `deleteVideo`; save, move and delete for chapters and lessons; `saveTranscript` |
 | [`admin-calendar.ts`](../src/actions/admin-calendar.ts) | `saveScheduleEvent`, `skipScheduleDay`, `deleteScheduleEvent` |
+| [`admin-settings.ts`](../src/actions/admin-settings.ts) | `checkSettings` tries values without saving; `saveSettings` needs the password and the check’s stamp |
 | [`admin-content.ts`](../src/actions/admin-content.ts) | Save and delete for categories, masters, posts and team; `reorderTeam` |
 | [`admin-people.ts`](../src/actions/admin-people.ts) | `setMemberPlan`, `setMemberSuspended`, `inviteStaff`, `cancelInvite`, `removeStaff`, `sendAnnouncement`, `retryDelivery` |
 

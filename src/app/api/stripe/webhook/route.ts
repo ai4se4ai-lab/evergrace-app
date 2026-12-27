@@ -6,7 +6,7 @@ import { verifyWebhook } from "@/lib/secrets";
 
 /** The only way a paid Stripe plan is granted or removed (spec §6.6). */
 export async function POST(request: NextRequest) {
-  if (!stripeConfigured || !env.stripe.webhookSecret) {
+  if (!stripeConfigured() || !env.stripe.webhookSecret) {
     return NextResponse.json({ error: "Stripe is not configured." }, { status: 503 });
   }
   const raw = await request.text();

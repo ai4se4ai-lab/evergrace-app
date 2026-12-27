@@ -11,20 +11,15 @@ export type OutboundEmail = {
   html?: string;
 };
 
-let transporter: ReturnType<typeof nodemailer.createTransport> | undefined;
-
-function getTransporter() {
-  if (!transporter) {
-    transporter = nodemailer.createTransport({
-      host: env.email.smtpHost,
-      port: env.email.smtpPort,
-      secure: env.email.smtpSecure,
-      auth: env.email.smtpUser
-        ? { user: env.email.smtpUser, pass: env.email.smtpPass }
-        : undefined,
-    });
-  }
-  return transporter;
+/** A connection to the mail server. Made per message, so changed settings apply at once. */
+export function mailServer(email: typeof env.email = env.email, limits: { connectionTimeout?: number; greetingTimeout?: number; socketTimeout?: number } = {}) {
+  return nodemailer.createTransport({
+    host: email.smtpHost,
+    port: email.smtpPort,
+    secure: email.smtpSecure,
+    auth: email.smtpUser ? { user: email.smtpUser, pass: email.smtpPass } : undefined,
+    ...limits,
+  });
 }
 
 /**
@@ -33,7 +28,7 @@ function getTransporter() {
  * usable without an SMTP account.
  */
 export async function sendEmail(message: OutboundEmail): Promise<{ delivered: boolean }> {
-  if (!emailConfigured) {
+  if (!emailConfigured()) {
     console.info(
       [
         "",
@@ -49,7 +44,7 @@ export async function sendEmail(message: OutboundEmail): Promise<{ delivered: bo
     return { delivered: false };
   }
 
-  await getTransporter().sendMail({
+  await mailServer().sendMail({
     from: env.email.from,
     to: message.to,
     subject: message.subject,

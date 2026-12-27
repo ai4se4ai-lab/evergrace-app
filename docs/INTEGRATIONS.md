@@ -4,6 +4,13 @@ The site runs without third-party accounts. Setting the variables below
 switches a part over. Where a feature cannot work without them, a gray dialog
 says so ([`src/lib/setup.ts`](../src/lib/setup.ts)); staff also see which are missing. `/admin/settings` shows which are live.
 
+Staff can also change these values at `/admin/settings`
+([guide](ADMIN_GUIDE.md#settings)). Such a change is kept in the `Setting` table and wins
+over the variable of the same name until it is reset, **even if you later edit `.env`**. Other
+instances pick it up within 10 seconds. Values are encrypted with a key made from
+`AUTH_SECRET`: if that changes, they can no longer be read and the variables apply again.
+`STRIPE_API_BASE` can only be set on the server.
+
 | Part | Without keys | With keys |
 |---|---|---|
 | Email | Compose: a local mailbox. Otherwise printed, and a dialog says nothing was sent; in development the link is on the page too | SMTP |

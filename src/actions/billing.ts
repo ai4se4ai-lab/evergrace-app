@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireViewer } from "@/lib/auth";
-import { billing, upgradesAvailable } from "@/lib/billing";
+import { createBillingProvider, upgradesAvailable } from "@/lib/billing";
 import { activateLocalPlan, keepCurrentPlan, scheduleDowngrade } from "@/lib/billing/service";
 import { prisma } from "@/lib/db";
 import { PLAN_LABEL, planRank, type Plan } from "@/lib/domain";
@@ -19,8 +19,8 @@ import type { ActionResult } from "./member";
  * to a plan Stripe is charging for. Moving down from any other plan always works.
  */
 async function needsStripe(viewer: { id: string; plan: Plan }, plan: Plan): Promise<boolean> {
-  if (billing.name === "stripe") return false;
-  if (planRank(plan) > planRank(viewer.plan) && !upgradesAvailable) return true;
+  if (createBillingProvider().name === "stripe") return false;
+  if (planRank(plan) > planRank(viewer.plan) && !upgradesAvailable()) return true;
   const current = await prisma.subscription.findUnique({ where: { userId: viewer.id } });
   return current?.provider === "stripe" && current.status !== "CANCELED";
 }
@@ -41,8 +41,8 @@ export async function startPlanChange(input: unknown): Promise<{ setup: SetupNot
   try {
     url =
       planRank(plan) > planRank(viewer.plan)
-        ? await billing.upgradeUrl(request)
-        : await billing.downgradeUrl(request);
+        ? await createBillingProvider().upgradeUrl(request)
+        : await createBillingProvider().downgradeUrl(request);
   } catch (error) {
     if (!(error instanceof PaymentSetupError)) throw error;
     console.error("[billing] Stripe refused our settings:", error);
@@ -55,7 +55,7 @@ export async function startPlanChange(input: unknown): Promise<{ setup: SetupNot
 export async function confirmLocalPlanChange(input: unknown): Promise<never> {
   const viewer = await requireViewer();
   const { plan, returnTo } = planChangeSchema.parse(input);
-  if (billing.name !== "local") {
+  if (createBillingProvider().name !== "local") {
     throw new Error("Plan changes go through Stripe when it is configured.");
   }
   if (await needsStripe(viewer, plan)) throw new Error("Payments are not set up.");

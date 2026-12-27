@@ -15,7 +15,7 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { PlanBadge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getViewer } from "@/lib/auth";
-import { billing, upgradesAvailable } from "@/lib/billing";
+import { createBillingProvider, upgradesAvailable } from "@/lib/billing";
 import { formatCents } from "@/lib/billing/rules";
 import { prisma } from "@/lib/db";
 import { PLAN_LABEL, PLAN_PERKS, type Plan, PLAN_UNLOCKS, TRACK_DESCRIPTION, TRACK_LABEL } from "@/lib/domain";
@@ -109,9 +109,9 @@ export default async function AccountPage({
           ) : null}
           <ManagePlanButton className="mt-auto w-full" />
           <p className="m-0 mt-3 text-[0.92em] text-muted">
-            {billing.name === "stripe"
+            {createBillingProvider().name === "stripe"
               ? "Payments and cancellation are handled by Stripe."
-              : upgradesAvailable
+              : upgradesAvailable()
                 ? "Test billing: this site isn’t connected to a payment provider, so no money is taken."
                 : "Online payments aren’t set up yet, so plans can’t be upgraded here."}
           </p>

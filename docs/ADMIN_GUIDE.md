@@ -21,7 +21,7 @@ endpoint, so the UI is never the control.
 | Announcements | `/admin/announcements` | Messages to members |
 | Staff | `/admin/staff` | Invite and remove colleagues |
 | Activity | `/admin/activity` | Who changed what; failed deliveries |
-| Settings | `/admin/settings` | Integration diagnostics, totals, docs index |
+| Settings | `/admin/settings` | Connected services and changing them, totals, docs index |
 
 Everything is in the sidebar, which folds to icons on wide screens and opens from
 **Menu** on small ones. **Ctrl K** (⌘K) opens quick search from any page: it finds
@@ -192,14 +192,24 @@ are listed on top, with **Try again**.
 
 ## Settings
 
-Read-only diagnostics: which integrations are live versus running in local mode
-(and the concrete consequence of each — "members cannot receive sign-in links
-until this is set"), the environment variable names to set, whether `AUTH_SECRET`
-and `CRON_SECRET` are present, content totals, and an index of `docs/`.
+Shows which services are live and which run in local mode, and what that means.
+Email, Stripe, Mux and Sentry can be changed here and work at once, without a restart.
 
-Nothing here is editable: these are deployment environment variables, and a web
-form that changed them would be a foot-gun. **Secret values are never
-displayed** — only whether they are set.
+1. **Edit** a service. A secret is never shown; leave its box empty to keep it.
+2. **Check changes** tries the new values: it signs in to the mail server and sends you a
+   test message, looks up the Stripe prices, tries the Mux token and signing key, or sends
+   Sentry a test error. Anything that fails cannot be saved.
+3. Read what will change and what it affects, then **confirm with your password**.
+
+**Turn off** clears a service. **Back to original** returns one service to the values the server
+was started with, and **Reset everything to original** returns them all. Going back is always
+allowed, even if the original values no longer work; you are told if so.
+
+Webhook secrets cannot be tried in advance, so send a test event afterwards.
+
+The database, web address, signing secrets, media folder and background worker are only shown.
+They need access to the server and a restart, and a mistake there could lock everyone out.
+Changes are recorded under Activity by name, never by value.
 
 ## Conventions
 

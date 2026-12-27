@@ -93,7 +93,6 @@ export function createBillingProvider(config: StripeConfig = env.stripe): Billin
   return stripeGaps(config).length === 0 ? new StripeBilling(config) : new LocalBilling();
 }
 
-export const billing = createBillingProvider();
 
 /** Upgrades need Stripe, or the test mode that gives them away. */
-export const upgradesAvailable = billing.name === "stripe" || env.billingTestMode;
+export const upgradesAvailable = () => createBillingProvider().name === "stripe" || env.billingTestMode;

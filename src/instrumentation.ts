@@ -17,6 +17,8 @@ export async function register() {
       authSecret: env.authSecret,
       cronSecret: env.cronSecret,
     });
+    const { startSettingsSync } = await import("@/lib/settings");
+    await startSettingsSync();
     if (env.workerEnabled) {
       const { startWorker } = await import("@/lib/worker");
       startWorker();

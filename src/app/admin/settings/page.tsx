@@ -3,21 +3,26 @@ import Link from "next/link";
 
 import { Card } from "@/components/ui/card";
 import { requireStaffPage } from "@/lib/auth";
-import { billing, upgradesAvailable } from "@/lib/billing";
+import { ResetAllSettings, SettingsEditor } from "@/components/admin/settings-editor";
+import { upgradesAvailable } from "@/lib/billing";
 import { prisma } from "@/lib/db";
 import { emailConfigured, env, isProduction, muxConfigured, muxGaps, stripeConfigured } from "@/lib/env";
+import { getSettingGroups } from "@/lib/settings";
+import { SETTING_GROUP_IDS } from "@/lib/settings-fields";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Settings" };
 
 /**
- * Read-only diagnostics. Nothing here is editable: every one of these values is
- * an environment variable, and letting staff change deployment configuration
- * from a web form would be a foot-gun. The page exists so that "why aren't
- * members getting emails?" has an answer someone can read.
+ * Which services are connected, and changing them. What needs a restart, or
+ * could lock everyone out (database, address, signing secrets), is only shown.
  */
 export default async function AdminSettingsPage() {
   const viewer = await requireStaffPage();
+  // First: it also brings this instance up to date.
+  const groups = await getSettingGroups();
+  const changed = SETTING_GROUP_IDS.filter((id) => groups[id].changed);
+  const freeUpgrades = env.billingTestMode && !stripeConfigured();
 
   const [videos, published, members, admins, notifications, follows, sessions, tokens] =
     await Promise.all([
@@ -34,39 +39,39 @@ export default async function AdminSettingsPage() {
   const integrations = [
     {
       name: "Email delivery",
-      live: emailConfigured,
+      id: "email" as const,
+      live: emailConfigured(),
       liveLabel: "SMTP",
       fallback: "Sign-in links are written to the server log, and shown on screen only in development.",
       consequence: "Members cannot receive sign-in links by email until this is set.",
-      variables: ["SMTP_HOST", "SMTP_PORT", "SMTP_SECURE", "SMTP_USER", "SMTP_PASS", "SMTP_FROM"],
     },
     {
       name: "Billing",
-      live: stripeConfigured,
+      id: "billing" as const,
+      live: stripeConfigured(),
       liveLabel: "Stripe Checkout",
-      fallback: upgradesAvailable
-        ? "BILLING_TEST_MODE is on: upgrades are confirmed on a local page with no payment taken."
+      fallback: freeUpgrades
+        ? "Test billing is on: upgrades are confirmed on a local page with no payment taken."
         : "Members who choose a paid plan are told that payments aren’t set up.",
-      consequence: upgradesAvailable ? "No money is collected; upgrades are free." : "Nobody can upgrade until this is set.",
-      variables: ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PRO_MONTHLY_PRICE_ID", "STRIPE_PROPLUS_MONTHLY_PRICE_ID"],
+      consequence: freeUpgrades ? "No money is collected; upgrades are free." : "Nobody can upgrade until this is set.",
     },
     {
       name: "Video hosting",
-      live: muxConfigured && muxGaps().length === 0,
+      id: "video" as const,
+      live: muxConfigured() && muxGaps().length === 0,
       liveLabel: "Mux",
       fallback: muxGaps().length
         ? `Only partly set up, so uploads are refused. Missing: ${muxGaps().join(", ")}.`
         : "Uploads are stored and processed on this server with ffmpeg.",
       consequence: "Members stream the original file at one quality. Back up the media volume.",
-      variables: ["MUX_TOKEN_ID", "MUX_TOKEN_SECRET", "MUX_WEBHOOK_SECRET", "MUX_SIGNING_KEY_ID", "MUX_SIGNING_PRIVATE_KEY"],
     },
     {
       name: "Error reporting",
+      id: "errors" as const,
       live: Boolean(env.sentryDsn),
       liveLabel: "Sentry",
       fallback: "Errors are logged to the server console only.",
       consequence: "Nobody is alerted when a member hits an error.",
-      variables: ["SENTRY_DSN"],
     },
   ];
 
@@ -75,11 +80,13 @@ export default async function AdminSettingsPage() {
       <Card className="lg:col-span-2">
         <h2 className="m-0 mb-1 text-[1.4em]">Integrations</h2>
         <p className="m-0 mb-5 max-w-prose text-muted">
-          When its settings are absent, each integration uses a documented local
-          mode or says so on screen, so nothing silently pretends to work. Set these
-          as environment variables and redeploy — see{" "}
-          <code>docs/INTEGRATIONS.md</code>.
+          Changes are tried out first, need your password, and work at once, without
+          a restart. The server’s original settings are kept, so you can always go
+          back. More in <code>docs/INTEGRATIONS.md</code>.
         </p>
+        <div className="mb-5 empty:hidden">
+          <ResetAllSettings groups={changed} />
+        </div>
 
         <ul role="list" className="m-0 flex list-none flex-col gap-3 p-0">
           {integrations.map((row) => (
@@ -107,13 +114,26 @@ export default async function AdminSettingsPage() {
                     {row.consequence}
                   </p>
                 ) : null}
+                {groups[row.id].changed ? (
+                  <p className="m-0 mt-1 text-[0.95em] text-muted">
+                    Changed here by {groups[row.id].changed!.by} on{" "}
+                    {groups[row.id].changed!.at.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: viewer.timezone })}.
+                  </p>
+                ) : null}
               </div>
 
               <div className="flex flex-col gap-1 text-[0.88em] text-muted">
-                {row.variables.map((variable) => (
-                  <code key={variable} className="break-all">{variable}</code>
+                {groups[row.id].fields.map(({ name }) => (
+                  <code key={name} className="break-all">{name}</code>
                 ))}
               </div>
+              <SettingsEditor
+                id={row.id}
+                title={row.name}
+                fields={groups[row.id].fields}
+                changed={groups[row.id].changed !== null}
+                live={groups[row.id].fields.some((field) => field.present && field.value !== "false")}
+              />
             </li>
           ))}
         </ul>
@@ -121,12 +141,12 @@ export default async function AdminSettingsPage() {
 
       <Card>
         <h2 className="m-0 mb-1 text-[1.4em]">Environment</h2>
-        <p className="m-0 mb-5 text-muted">How this instance is running.</p>
+        <p className="m-0 mb-5 text-muted">How this server was started. Changing these needs access to the server and a restart.</p>
 
         <dl className="m-0 grid gap-3">
           <Row term="Mode" value={isProduction ? "Production" : "Development"} />
           <Row term="Base URL" value={env.appUrl} />
-          <Row term="Billing provider" value={billing.name === "stripe" ? "Stripe" : upgradesAvailable ? "Test billing" : "Not set up"} />
+          <Row term="Billing provider" value={stripeConfigured() ? "Stripe" : upgradesAvailable() ? "Test billing" : "Not set up"} />
           <Row
             term="Auth secret"
             value={

@@ -492,3 +492,13 @@ model TeamMember {
   order      Int
   posts      BlogPost[]
 }
+
+/// A setting changed from /admin/settings, used in place of the environment
+/// variable of the same name. No row: the server's own value applies.
+model Setting {
+  name      String   @id
+  /// Encrypted with a key made from AUTH_SECRET. Empty inside means turned off.
+  sealed    String
+  changedBy String
+  changedAt DateTime @default(now()) @updatedAt
+}

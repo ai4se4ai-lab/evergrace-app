@@ -134,7 +134,7 @@ export async function requestPasswordReset(
       })
     : null;
   // Said for every address, so it reveals nothing about this one.
-  if (!emailConfigured) {
+  if (!emailConfigured()) {
     const production = process.env.NODE_ENV === "production";
     return {
       ok: !production,

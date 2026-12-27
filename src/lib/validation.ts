@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { SETTING_GROUP_IDS, type SettingGroupId } from "./settings-fields";
 import { safePath } from "./urls";
 import {
   ACCESS_LEVELS,
@@ -334,3 +335,13 @@ export const videoFilterSchema = z.object({ status: z.enum(VIDEO_STATUSES).optio
 export type VideoFilter = z.infer<typeof videoFilterSchema>;
 
 export type RosterFilter = z.infer<typeof rosterFilterSchema>;
+
+/** A change to the settings; see src/lib/settings-check.ts. */
+export const settingsRequestSchema = z.object({
+  groups: z.array(z.enum(SETTING_GROUP_IDS as [SettingGroupId, ...SettingGroupId[]])).min(1).max(SETTING_GROUP_IDS.length),
+  action: z.enum(["change", "off", "original"]),
+  values: z
+    .record(z.string().max(60), z.string().max(10_000, "That value is too long."))
+    .refine((values) => Object.values(values).every((value) => !/[\u0000-\u001f\u007f]/.test(value.trim())), "Each value has to be on one line.")
+    .default({}),
+});

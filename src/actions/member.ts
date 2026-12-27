@@ -217,7 +217,7 @@ export async function updateNotificationSettings(input: unknown): Promise<Action
     ok: true,
     message: "Your notification choices are saved.",
     setup:
-      data.notifyEmail && !emailConfigured
+      data.notifyEmail && !emailConfigured()
         ? {
             title: "We can’t send email yet",
             message:

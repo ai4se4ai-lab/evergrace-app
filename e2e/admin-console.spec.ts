@@ -416,7 +416,7 @@ test.describe("signed in as staff", () => {
     await page.goto("/admin/settings");
 
     await expect(page.getByRole("heading", { name: "Integrations" })).toBeVisible();
-    await expect(page.getByText("Email delivery")).toBeVisible();
+    await expect(page.getByText(/^Email delivery/)).toBeVisible();
     await expect(page.getByText("Secrets are never displayed")).toBeVisible();
     await expect(page.getByText("Local mode").first()).toBeVisible();
   });

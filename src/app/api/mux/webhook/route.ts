@@ -21,7 +21,7 @@ type MuxEvent = {
  * no longer waiting keeps whatever status staff gave it.
  */
 export async function POST(request: NextRequest) {
-  if (!muxConfigured || !env.mux.webhookSecret) {
+  if (!muxConfigured() || !env.mux.webhookSecret) {
     return NextResponse.json({ error: "Mux is not configured." }, { status: 503 });
   }
   const raw = await request.text();

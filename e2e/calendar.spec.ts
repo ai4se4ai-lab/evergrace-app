@@ -74,6 +74,8 @@ test("a weekly class is added, seen in every view, called off for a day, and del
 test("an event is dragged to another day, and to another time", async ({ page }) => {
   // Both ends of the drag have to be on the screen.
   await page.setViewportSize({ width: 1280, height: 1100 });
+  // Nor may the page still be gliding to the search box when the entry is picked up.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const title = `Move ${RUN}`;
   await page.goto(MARCH);
   await add(page, title, /Schedule something on Tuesday, March 11/);

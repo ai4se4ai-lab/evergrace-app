@@ -99,6 +99,12 @@ once, otherwise it repeats on `weekdays` (0 is Monday) until `repeatUntil`, exce
 in `skipped`. Repeats are worked out when shown ([`calendar.ts`](../src/lib/calendar.ts)), never
 stored. The optional instructor is a Master; deleting one keeps the event.
 
+### Settings
+
+**Setting** — a value staff changed at `/admin/settings`, named after the environment variable it
+replaces and encrypted. No row means the variable applies. Read through
+[`env.ts`](../src/lib/env.ts), filled by [`settings.ts`](../src/lib/settings.ts).
+
 ## Derived values — computed, never stored
 
 | Value | Rule | Where |

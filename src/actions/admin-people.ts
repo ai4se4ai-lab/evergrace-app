@@ -175,7 +175,7 @@ export async function sendAnnouncement(input: unknown): Promise<AdminResult> {
   return {
     ok: true,
     message: `Sent to ${results["in-app"] ?? 0} member(s).`,
-    setup: emailConfigured
+    setup: emailConfigured()
       ? undefined
       : staffEmailNotice(
           "The announcement is in members’ notifications, but those who asked for email won’t get one.",

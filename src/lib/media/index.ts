@@ -1,8 +1,6 @@
 import { createSign } from "node:crypto";
 
-import { env, muxConfigured } from "../env";
-
-export { muxConfigured };
+import { env } from "../env";
 
 export type UploadTarget = { mode: "mux" | "local"; uploadUrl: string; uploadId?: string };
 

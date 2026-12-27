@@ -30,7 +30,7 @@ export function SetupDialog({ notice }: { notice: SetupNotice | null | undefined
 
           {notice.settings?.length ? (
             <div className="mt-5">
-              <p className="m-0 mb-2 font-semibold">Fill in or correct these in the server’s .env file:</p>
+              <p className="m-0 mb-2 font-semibold">Fill in or correct these under Settings, or in the server’s .env file:</p>
               <ul className="m-0 grid gap-1 pl-6">
                 {notice.settings.map((name) => (
                   <li key={name}>
