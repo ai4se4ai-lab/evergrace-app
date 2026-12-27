@@ -115,3 +115,87 @@ export function staffTokenEmail(
     }),
   };
 }
+
+/** To the new address. Nothing changes until this link is opened by the signed-in owner. */
+export function confirmEmailEmail(to: string, url: string, name: string | null): OutboundEmail {
+  return {
+    to,
+    subject: "Confirm your new EverGrace email address",
+    ...renderEmail({
+      preview: "One more step, and this becomes the address you sign in with.",
+      heading: "Confirm your new address",
+      greeting: name ? `Hello ${name},` : undefined,
+      paragraphs: [
+        "You asked to use this address for your EverGrace account. Use the button below on a device where you are signed in, then press Confirm.",
+        "Until then, your old address stays in use.",
+      ],
+      button: { label: "Confirm this address", url },
+      details: [
+        ["New address", to],
+        ["Expires", "24 hours after it was sent"],
+      ],
+      note: "If you didn’t ask for this, you can ignore this email. Nothing will change.",
+    }),
+  };
+}
+
+/** To an address that already has an account, so the person asking is not told so. */
+export function addressInUseEmail(to: string, url: string): OutboundEmail {
+  return {
+    to,
+    subject: "This address already has an EverGrace account",
+    ...renderEmail({
+      preview: "Someone tried to use your address for another account.",
+      heading: "You already have an account",
+      paragraphs: [
+        "Someone asked to use this address for a different EverGrace account. It is already in use, so nothing was changed.",
+        "If that was you, sign in with this address instead, or choose another one.",
+      ],
+      button: { label: "Sign in", url },
+      note: "If it wasn’t you, there is nothing you need to do.",
+    }),
+  };
+}
+
+/** To the old address: when a change is asked for, and again when it is made. */
+export function emailChangeNotice(to: string, newEmail: string, undoUrl: string, done: boolean): OutboundEmail {
+  return {
+    to,
+    subject: done ? "Your EverGrace email address was changed" : "Someone asked to change your EverGrace email address",
+    ...renderEmail({
+      preview: done ? "Not you? You can still undo this." : "Not you? You can stop this.",
+      label: "Account security",
+      heading: done ? "Your email address was changed" : "A change to your email address",
+      paragraphs: [
+        done
+          ? "Your EverGrace account now uses a different email address. Sign-in links and news go there from now on."
+          : "We were asked to move your EverGrace account to a different email address. It will change once that address is confirmed.",
+        "If this was you, there is nothing to do. If it wasn’t, use the button below: it keeps this address and signs out every device.",
+      ],
+      button: { label: "This wasn’t me", url: undoUrl },
+      details: [
+        ["New address", newEmail],
+        ["You can undo it for", "7 days"],
+      ],
+    }),
+  };
+}
+
+export function passwordNotice(to: string, change: "added" | "changed" | "removed", url: string): OutboundEmail {
+  return {
+    to,
+    subject: `Your EverGrace password was ${change}`,
+    ...renderEmail({
+      preview: "If this was you, there is nothing to do.",
+      label: "Account security",
+      heading: `Your password was ${change}`,
+      paragraphs: [
+        change === "removed"
+          ? "Your account no longer has a password. You sign in with an emailed link."
+          : "The password of your EverGrace account was just saved. Your other devices were signed out.",
+        "If this was you, there is nothing to do. If it wasn’t, open your account and choose a new password straight away.",
+      ],
+      button: { label: "Open my account", url },
+    }),
+  };
+}

@@ -15,7 +15,7 @@ const base =
   "inline-flex items-center justify-center gap-2.5 rounded-control font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60";
 
 const variants: Record<ButtonVariant, string> = {
-  primary: "bg-accent text-white border-2 border-transparent hover:bg-accent-dark",
+  primary: "bg-accent text-onaccent border-2 border-transparent hover:bg-accent-dark",
   outline: "bg-transparent text-fg border-2 border-line hover:bg-accent-soft",
   ghost: "bg-transparent text-fg border-2 border-transparent hover:bg-accent-soft",
   dark: "bg-fg text-bg border-2 border-transparent hover:opacity-90",

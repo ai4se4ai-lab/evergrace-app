@@ -13,7 +13,7 @@ export default async function StaffPage() {
     prisma.user.findMany({
       where: { role: "ADMIN" },
       orderBy: { createdAt: "asc" },
-      select: { id: true, name: true, email: true },
+      select: { id: true, name: true, email: true, username: true, avatar: true },
     }),
     prisma.staffToken.findMany({
       where: { purpose: "INVITE", usedAt: null, expires: { gt: new Date() } },

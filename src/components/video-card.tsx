@@ -198,7 +198,7 @@ function QuickSaveButton({
       aria-label={meta.label}
       className={cn(
         "inline-flex min-h-touch items-center gap-1.5 rounded-full border-2 px-3.5 py-2 text-[0.92em] font-bold",
-        active ? "border-accent bg-accent text-white" : "border-line text-fg hover:bg-accent-soft",
+        active ? "border-accent bg-accent text-onaccent" : "border-line text-fg hover:bg-accent-soft",
       )}
     >
       <span aria-hidden>{active ? meta.activeIcon : meta.icon}</span> {meta.label}

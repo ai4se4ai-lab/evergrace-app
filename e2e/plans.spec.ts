@@ -190,7 +190,8 @@ for (const who of PEOPLE) {
     for (const own of ["/dashboard", "/account", "/notifications"]) {
       await page.goto(own);
       const landed = new URL(page.url()).pathname;
-      expect(landed, own).toBe(visitor ? "/login" : own);
+      const home = staff && own === "/account" ? "/admin/account" : own;
+      expect(landed, own).toBe(visitor ? "/login" : home);
     }
     expect(problems).toEqual([]);
   });

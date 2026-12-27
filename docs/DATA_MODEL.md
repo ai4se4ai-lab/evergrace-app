@@ -15,13 +15,20 @@ implements spec §4, with two documented departures noted at the end.
 | `role` | `MEMBER` \| `ADMIN` |
 | `plan` | `BASIC` \| `MEMBER` \| `PREMIUM`. Written **only** by the billing layer. |
 | `track` | `SEATED` \| `SUPPORTED` \| `ACTIVE`, or null before the check-in |
-| `passwordHash` | bcrypt; admins only. Members are passwordless. |
+| `username` | Optional, unique, lower-case. Another way to sign in with a password. |
+| `avatar` | A drawing in `public/avatars`, or `/api/account/avatar/<key>` for a photo |
+| `passwordHash`, `passwordChangedAt` | bcrypt. Always for staff; members may add one, and can always use an emailed link. |
 | `preferences` | JSON string of the accessibility panel state |
 | `stripeCustomerId`, `stripeSubscriptionId` | Set by the Stripe webhook |
 | `lastActiveAt` | Touched on progress, mood, and lesson writes. Feeds member status. |
 
 **Session** — database-backed sessions. `sessionToken` stores a SHA-256 hash of
-the cookie value, never the value itself.
+the cookie value, never the value itself. `userAgent` names the device in the
+account page; `byLink` says it was opened from an emailed link.
+
+**EmailChange** — a new address waiting to be confirmed (24 hours), then kept so
+the old address can take the account back (7 days). Its links are signed from
+the row’s id, so no token is stored.
 
 **MagicLinkToken** — single-use passwordless sign-in. Hashed like sessions,
 20-minute expiry, `usedAt` stamped on consumption.

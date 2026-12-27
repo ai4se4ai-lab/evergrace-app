@@ -12,7 +12,7 @@ export async function GET() {
   const data = await prisma.user.findUniqueOrThrow({
     where: { id: viewer.id },
     select: {
-      email: true, name: true, age: true, plan: true, track: true, timezone: true,
+      email: true, name: true, username: true, avatar: true, age: true, plan: true, track: true, timezone: true,
       createdAt: true, lastActiveAt: true, notifyInApp: true, notifyEmail: true, preferences: true,
       healthAnswers: { omit: { id: true, userId: true } },
       subscription: { omit: { id: true, userId: true } },

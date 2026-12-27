@@ -76,7 +76,7 @@ export function TeamManager({ team }: { team: TeamRow[] }) {
               className="flex flex-wrap items-start gap-4 rounded-card border-2 border-line bg-bg px-5 py-4"
             >
               <span
-                className="flex h-12 w-12 flex-none items-center justify-center rounded-full bg-accent font-extrabold text-white"
+                className="flex h-12 w-12 flex-none items-center justify-center rounded-full bg-accent font-extrabold text-onaccent"
                 aria-hidden
               >
                 {row.initials || row.name.slice(0, 2).toUpperCase()}

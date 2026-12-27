@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { AVATARS } from "./avatars";
 import { SETTING_GROUP_IDS, type SettingGroupId } from "./settings-fields";
 import { safePath } from "./urls";
 import {
@@ -36,8 +37,9 @@ export const signUpSchema = z.object({
   age: z.coerce.number().int().min(18).max(120).optional(),
 });
 
-export const adminLoginSchema = z.object({
-  email: emailSchema,
+/** An email address or a username. */
+export const signInSchema = z.object({
+  email: z.string().trim().min(1, "Please enter your email address or username.").max(254),
   password: z.string().min(8, "Passwords are at least 8 characters."),
 });
 
@@ -60,8 +62,24 @@ export const progressSchema = z.object({
   timezone: z.string().max(64).optional(),
 });
 
+/** Never the start of an address, so it cannot be mistaken for one. */
+const RESERVED = /^(admin|administrator|evergrace|help|moderator|official|root|security|staff|support|system)$/;
+export const usernameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(3, "Usernames have at least 3 characters.")
+  .max(30, "Usernames have at most 30 characters.")
+  .regex(/^[a-z]/, "Start the username with a letter.")
+  .regex(/^[a-z0-9._-]+$/, "Use only letters, numbers, dots, dashes and underscores in a username.")
+  .refine((value) => !RESERVED.test(value), "That username is kept for EverGrace. Please choose another.");
+
+export const avatarSchema = z.string().refine((path) => AVATARS.some((avatar) => avatar.path === path), "Choose one of the pictures.");
+
 export const profileSchema = z.object({
-  name: z.string().trim().max(80),
+  name: z.string().trim().max(80, "Names have at most 80 characters."),
+  /** Left out: unchanged. Empty: removed. */
+  username: usernameSchema.or(z.literal("")).optional(),
   age: z.preprocess(
     (value) => (value === "" || value === null ? undefined : value),
     z.coerce.number().int().min(18, "Age must be 18 or over.").max(120).optional(),

@@ -48,7 +48,7 @@ export function SavedVideoControls({
             aria-pressed={active}
             className={cn(
               "inline-flex min-h-touch items-center gap-2 rounded-full border-2 px-4 py-2.5 font-bold",
-              active ? "border-accent bg-accent text-white" : "border-line hover:bg-accent-soft",
+              active ? "border-accent bg-accent text-onaccent" : "border-line hover:bg-accent-soft",
             )}
           >
             <span aria-hidden>{META[kind].icon}</span> {META[kind].label}

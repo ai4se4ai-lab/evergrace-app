@@ -98,7 +98,7 @@ export default async function BlogIndexPage({
             className={cn(
               "inline-flex min-h-touch items-center rounded-full border-2 px-5 font-semibold",
               !tag && name === category
-                ? "border-accent bg-accent text-white"
+                ? "border-accent bg-accent text-onaccent"
                 : "border-line bg-surface text-fg hover:border-accent",
             )}
           >

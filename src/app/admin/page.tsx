@@ -192,7 +192,7 @@ export default async function AdminOverviewPage() {
                   href={`/admin/users/${member.id}`}
                   className="flex min-h-touch items-center gap-3 rounded-control px-2 py-2 text-fg transition-colors hover:bg-accent-soft"
                 >
-                  <Avatar name={member.name} />
+                  <Avatar name={member.name} src={member.avatar} />
                   <span className="min-w-0 flex-1">
                     <strong className="block">{member.name}</strong>
                     <span className="block text-[0.92em] text-muted">Joined {relativeTime(member.joined).toLowerCase()}</span>

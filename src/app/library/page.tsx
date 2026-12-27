@@ -69,7 +69,7 @@ export default async function LibraryPage({
               className={cn(
                 "inline-flex min-h-touch items-center rounded-full border-2 px-[18px] py-2 font-semibold",
                 active
-                  ? "border-accent bg-accent text-white"
+                  ? "border-accent bg-accent text-onaccent"
                   : "border-line text-fg hover:bg-accent-soft",
               )}
             >

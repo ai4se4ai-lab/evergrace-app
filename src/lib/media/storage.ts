@@ -8,7 +8,7 @@ import type { ReadableStream as WebStream } from "node:stream/web";
 
 import { env } from "../env";
 
-export type Bucket = "videos" | "images";
+export type Bucket = "videos" | "images" | "avatars";
 
 // Names are generated here, never taken from the uploader.
 const KEY = /^[a-f0-9-]{36}\.[a-z0-9]{2,5}$/;

@@ -86,7 +86,7 @@ export function LevelBuilder({
               className="flex flex-wrap items-start gap-[18px] rounded-card border-2 border-line bg-bg px-[22px] py-5"
             >
               <div
-                className="flex h-[66px] w-[66px] flex-none flex-col items-center justify-center rounded-[14px] bg-accent leading-none text-white"
+                className="flex h-[66px] w-[66px] flex-none flex-col items-center justify-center rounded-[14px] bg-accent leading-none text-onaccent"
                 aria-hidden
               >
                 <span className="text-[0.62em] font-bold tracking-[.08em]">LEVEL</span>

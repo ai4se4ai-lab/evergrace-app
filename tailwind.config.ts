@@ -20,6 +20,8 @@ const config: Config = {
           dark: "var(--accent-dark)",
           soft: "var(--accent-soft)",
         },
+        /** Text on accent or success fills; dark in the dark theme, where those are light. */
+        onaccent: "var(--on-accent)",
         success: {
           DEFAULT: "var(--success)",
           soft: "var(--success-soft)",

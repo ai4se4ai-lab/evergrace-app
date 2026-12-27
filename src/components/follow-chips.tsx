@@ -153,9 +153,9 @@ function Chip({
       title={allowed ? undefined : "Available on the Member and Premium plans"}
       className={cn(
         "inline-flex min-h-touch items-center gap-2 rounded-full border-2 px-4 py-2.5 font-bold text-[0.98em]",
-        optimistic ? "border-accent bg-accent text-white" : "border-line text-fg",
+        optimistic ? "border-accent bg-accent text-onaccent" : "border-line text-fg",
         allowed || optimistic ? "hover:bg-accent-soft hover:text-fg" : "cursor-not-allowed opacity-60",
-        optimistic && allowed && "hover:bg-accent-dark hover:text-white",
+        optimistic && allowed && "hover:bg-accent-dark hover:text-onaccent",
       )}
     >
       <span aria-hidden>{optimistic ? "✓" : "+"}</span> {label}

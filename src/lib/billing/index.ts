@@ -16,6 +16,8 @@ export interface BillingProvider {
   upgradeUrl(request: PlanRequest): Promise<string>;
   /** Where to send the member to move down or cancel. */
   downgradeUrl(request: PlanRequest): Promise<string>;
+  /** Where receipts go, after the member’s address changes. */
+  updateEmail(customerId: string, email: string): Promise<void>;
 }
 
 class LocalBilling implements BillingProvider {
@@ -26,6 +28,7 @@ class LocalBilling implements BillingProvider {
   downgradeUrl(request: PlanRequest): Promise<string> {
     return this.upgradeUrl({ ...request, returnTo: undefined });
   }
+  async updateEmail(): Promise<void> {}
 }
 
 type StripeConfig = typeof env.stripe;
@@ -73,6 +76,10 @@ class StripeBilling implements BillingProvider {
     return portal.url;
   }
 
+  async updateEmail(customerId: string, email: string): Promise<void> {
+    await this.request(`customers/${encodeURIComponent(customerId)}`, { email });
+  }
+
   private async request(path: string, body: Record<string, string>): Promise<{ url: string }> {
     const response = await fetch(`${this.config.apiBase}/${path}`, {
       method: "POST",
@@ -92,7 +99,6 @@ class StripeBilling implements BillingProvider {
 export function createBillingProvider(config: StripeConfig = env.stripe): BillingProvider {
   return stripeGaps(config).length === 0 ? new StripeBilling(config) : new LocalBilling();
 }
-
 
 /** Upgrades need Stripe, or the test mode that gives them away. */
 export const upgradesAvailable = () => createBillingProvider().name === "stripe" || env.billingTestMode;

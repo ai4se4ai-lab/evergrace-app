@@ -467,7 +467,7 @@ export function PostEditor({
               type="button"
               aria-pressed={view === name}
               onClick={() => setView(name)}
-              className={cn(tool, view === name && "border-accent bg-accent text-white hover:bg-accent-dark")}
+              className={cn(tool, view === name && "border-accent bg-accent text-onaccent hover:bg-accent-dark")}
             >
               {label}
             </button>

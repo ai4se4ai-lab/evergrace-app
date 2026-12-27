@@ -19,6 +19,9 @@ Tokens are single-use with a 20-minute expiry. Only a SHA-256 hash is stored.
 |---|---|
 | `requestMagicLink(email)` | Creates the token and sends the email. In local mode returns `devUrl` so sign-in works with no mailbox. Never reveals whether the address exists. |
 | `adminSignIn(email, password)` | bcrypt. Compares against a dummy hash for unknown or non-admin accounts so response timing doesn't reveal which emails are staff. One generic error message. |
+| `passwordSignIn(email, password)` | For members who added a password. `email` may be a username, here and in `adminSignIn`. |
+| `changeEmail`, `resendEmailChange`, `cancelEmailChange`, `confirmEmail`, `keepEmail` | `src/actions/account.ts`. See [Business rules](BUSINESS_RULES.md#changing-sign-in-details). `keepEmail` works signed out, with the signed link from the old inbox. |
+| `changePassword`, `removePassword`, `chooseAvatar`, `endSessions` | The signed-in person’s own account only. Staff cannot remove their password. |
 | `requestPasswordReset`, `setStaffPassword` | Staff only, by emailed single-use link. The same page accepts an invitation. |
 | `signOut()` | Deletes the session row and clears the cookie. |
 
@@ -33,6 +36,8 @@ Tokens are single-use with a 20-minute expiry. Only a SHA-256 hash is stored.
 | `/api/videos/[videoId]/stream` | GET | Local video, with byte ranges. Access checked on every request |
 | `/api/progress` | PATCH, POST | Position, and seconds actually played. Works with `sendBeacon`. 403 for a locked video |
 | `/api/account/export` | GET | The member's own data as JSON |
+| `/api/account/avatar` | PUT | Saves the signed-in person’s photo (raw body, PNG/JPEG/WebP, up to 1 MB) |
+| `/api/account/avatar/[name]` | GET | A profile photo; its owner and staff only |
 | `/api/checkin`, `/api/mood`, `/api/follow` | POST (`follow` also DELETE) | Same rules as the actions below |
 | `/api/images/[name]` | GET | Uploaded pictures; public |
 | `/api/health` | GET | 200 when the database answers, otherwise 503 |

@@ -111,6 +111,13 @@ retry re-runs only what failed. Replicas can all poll safely.
 - **AUT-4** Staff are invited by email and set their own password; they can reset it; the last staff account cannot be removed.
 - **AUT-5** Staff can suspend and restore a member; suspension ends their sessions.
 - **AUT-6** Members can edit their profile, download their data, and delete their account.
+- **ACT-1** A new email address counts only once the signed-in owner confirms it from the new inbox.
+- **ACT-2** The old address can undo the change for 7 days.
+- **ACT-3** Members may add a password; changing one asks for the current one and signs out other devices.
+- **ACT-4** Staff manage their own account too, and it is logged.
+- **ACT-5** Usernames are optional, unique whatever the case, and can be used to sign in.
+- **ACT-6** Profile photos are visible to their owner and staff only, and are deleted when replaced.
+- **ACT-7** People can sign out their other devices.
 
 ### Catalog
 - **CAT-1** Filter by focus, intensity, stance, instructor, level, plan and length; search; sort; page. All in the URL.
@@ -172,6 +179,7 @@ specs in [`e2e/`](../../e2e) also walk most of these as whole journeys.
 | AUT-4 | [accounts.test.ts](../../tests/integration/accounts.test.ts) |
 | AUT-5 | [accounts.test.ts](../../tests/integration/accounts.test.ts) |
 | AUT-6 | [accounts.test.ts](../../tests/integration/accounts.test.ts) |
+| ACT-1 to ACT-7 | [account.test.ts](../../tests/integration/account.test.ts), [account.spec.ts](../../e2e/account.spec.ts) |
 | CAT-1 | [catalog.test.ts](../../src/lib/catalog.test.ts), [admin.test.ts](../../tests/integration/admin.test.ts), [member.test.ts](../../tests/integration/member.test.ts) |
 | ADM-1 | [admin.test.ts](../../tests/integration/admin.test.ts) |
 | ADM-2 | [admin.test.ts](../../tests/integration/admin.test.ts) |

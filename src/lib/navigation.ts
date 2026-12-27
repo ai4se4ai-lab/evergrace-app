@@ -25,7 +25,7 @@ export const MEMBER_NAV: NavGroup[] = [
   {
     label: "You",
     items: [
-      { href: "/account", label: "Account", icon: "account", description: "Your plan, details and payments" },
+      { href: "/account", label: "Account", icon: "account", description: "Your picture, sign-in details and plan" },
       { href: "/onboarding", label: "Health check-in", icon: "heart", description: "Four questions that set your track" },
     ],
   },
@@ -67,6 +67,7 @@ export const ADMIN_NAV: NavGroup[] = [
     items: [
       { href: "/admin/activity", label: "Activity", icon: "activity", description: "Who changed what, and what failed to send." },
       { href: "/admin/settings", label: "Settings", icon: "settings", description: "Connected services and totals." },
+      { href: "/admin/account", label: "Your account", icon: "account", description: "Your picture, name, email address and password." },
     ],
   },
 ];
@@ -92,7 +93,7 @@ export function isCurrent(pathname: string, href: string): boolean {
 export type Area = "site" | "member" | "admin";
 
 /** Entered before signing in, so they never have the workspace around them. */
-const OUTSIDE = ["/login", "/unsubscribe", "/admin/login", "/admin/forgot-password", "/admin/set-password"];
+const OUTSIDE = ["/login", "/unsubscribe", "/keep-email", "/admin/login", "/admin/forgot-password", "/admin/set-password"];
 
 /** Which frame a page gets. Signed-in people keep the sidebar everywhere but the front page. */
 export function areaOf(pathname: string, role: "MEMBER" | "ADMIN" | null): Area {
@@ -130,8 +131,14 @@ export function destinations(role: "MEMBER" | "ADMIN"): { href: string; label: s
     ...from(MEMBER_NAV),
     { href: "/dashboard#my-library", label: "My Library", hint: "Videos you saved or follow" },
     { href: "/dashboard#following", label: "Following", hint: "Skills, instructors and levels you follow" },
-    { href: "/account#notifications", label: "Notification settings", hint: "What we send you" },
   ];
-  if (role === "MEMBER") return member;
-  return [...from(ADMIN_NAV), ...ADMIN_SUBPAGES.map((page) => ({ ...page, hint: "Admin console" })), ...member];
+  if (role === "MEMBER") {
+    return [
+      ...member,
+      { href: "/account#profile", label: "Name, username and picture", hint: "Your account" },
+      { href: "/account#security", label: "Email and password", hint: "Your account" },
+      { href: "/account#notifications", label: "Notification settings", hint: "What we send you" },
+    ];
+  }
+  return [...from(ADMIN_NAV), ...ADMIN_SUBPAGES.map((page) => ({ ...page, hint: "Admin console" })), ...member.filter(({ href }) => href !== "/account")];
 }

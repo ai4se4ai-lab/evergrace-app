@@ -66,7 +66,7 @@ export function RosterTable({
               <tr key={row.id} className="transition-colors hover:bg-accent-soft/40">
                 <td className={td}>
                   <span className="flex items-center gap-3">
-                    <Avatar name={row.name} />
+                    <Avatar name={row.name} src={row.avatar} />
                     <Link
                       href={`/admin/users/${row.id}`}
                       className="font-bold text-accent-dark underline underline-offset-2"

@@ -24,12 +24,13 @@ palette swaps without any class changing.
 | `--accent` | `#2a6fb0` | Primary actions |
 | `--accent-dark` | `#1f5a92` | Links, hover |
 | `--accent-soft` | `#e6eef6` | Selected chips, hover fills |
+| `--on-accent` | `#ffffff` | Text on accent and success fills (`#14202c` in the dark theme) |
 | `--success` / `--success-soft` | `#3f7d5c` / `#e2efe8` | Free tier, completion |
 | `--warn` / `--warn-soft` | `#9a7420` / `#faf0da` | Premium tier, locks |
 
 ### Dark
 
-`--bg #201d1a`, `--surface #2b2723`, `--fg #f0ebe3`, `--muted #a89f92`,
+`--bg #201d1a`, `--surface #2b2723`, `--fg #f0ebe3`, `--muted #b0a79a`,
 `--line #3d3833`, `--accent #5b9bd8`, `--accent-dark #8fbde6`,
 `--accent-soft #2f3a45`, `--success #6cbf92`, `--warn #e0b46a`.
 

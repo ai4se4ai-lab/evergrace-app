@@ -24,9 +24,12 @@ model User {
   email                String    @unique
   role                 String    @default("MEMBER") // Role
   name                 String?
+  username             String?   @unique // lower case; an alternative to the email when signing in
+  avatar               String? // a drawing in public/avatars, or /api/account/avatar/<key>
   age                  Int?
   plan                 String    @default("BASIC") // Plan
-  passwordHash         String? // admins only; members are passwordless
+  passwordHash         String? // always for staff; members may add one, and can always use an emailed link
+  passwordChangedAt    DateTime?
   stripeCustomerId     String?
   stripeSubscriptionId String?
   track                String? // Track — result of the health check-in
@@ -50,6 +53,7 @@ model User {
   subscription      Subscription?
   invoices          Invoice[]
   practiceDays      PracticeDay[]
+  emailChanges      EmailChange[]
 
   @@index([lastActiveAt])
 }
@@ -61,8 +65,29 @@ model Session {
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expires      DateTime
   createdAt    DateTime @default(now())
+  /// The browser's own description, to tell devices apart in the account page.
+  userAgent    String?
+  /// Opened from an emailed link, which proves the mailbox is theirs.
+  byLink       Boolean  @default(false)
 
   @@index([userId])
+}
+
+/// A new email address waiting for its owner to confirm it, then kept for a
+/// while so the old address can take the account back. Its two links are signed
+/// from the id, so no secret is stored.
+model EmailChange {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  oldEmail    String
+  newEmail    String
+  createdAt   DateTime  @default(now())
+  expires     DateTime
+  confirmedAt DateTime?
+
+  @@index([userId])
+  @@index([oldEmail])
 }
 
 /// Single-use passwordless sign-in token (the "magic link").

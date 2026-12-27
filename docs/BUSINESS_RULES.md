@@ -100,6 +100,21 @@ yields 9 active / 2 at risk / 1 inactive, matching the prototype's fixture.
 Consecutive days with practice, counting back from today, or from yesterday when
 there is none yet today. Rules: [`src/lib/practice.ts`](../src/lib/practice.ts).
 
+## Changing sign-in details
+
+- A new email address counts only after someone who is signed in to the account
+  opens the link sent to it and presses Confirm. Signing in is required so that a
+  mistyped address cannot hand the account to a stranger.
+- The old address is told when a change is asked for and when it is made. For 7
+  days its owner can press “This wasn’t me”: the old address comes back, every
+  device is signed out, and the password is removed. Meanwhile nobody can open a
+  new account on the old address.
+- An address that is already in use gets the same answer on screen. Only its
+  owner is told, by email.
+- Changing the email or password asks for the current password, if there is one,
+  unless the person signed in from an emailed link in the last 15 minutes.
+- Profile photos are shown only to their owner and to staff.
+
 ## Notification reasons
 
 Built with the prototype's exact strings:

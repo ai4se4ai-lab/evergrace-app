@@ -87,7 +87,7 @@ export function Syllabus({
                         className={cn(
                           "flex h-7 w-7 flex-none items-center justify-center rounded-full border-2",
                           lesson.done
-                            ? "border-success bg-success text-white"
+                            ? "border-success bg-success text-onaccent"
                             : "border-line text-transparent",
                         )}
                       >

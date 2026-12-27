@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import { MemberActions } from "@/components/admin/member-actions";
 import { MemberStatusBadge, PlanBadge } from "@/components/ui/badge";
+import { Avatar } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import { site } from "@/content/site";
 import { requireStaffPage } from "@/lib/auth";
@@ -54,15 +55,19 @@ export default async function AdminMemberDetailPage({ params }: Params) {
       </Link>
 
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 className="m-0 text-[1.8em]">{member.name}</h2>
-          <p className="m-0 mt-1.5 flex flex-wrap items-center gap-3 text-muted">
-            <span>{member.email}</span>
-            {member.age !== null ? <span>Age {member.age}</span> : null}
-            <PlanBadge plan={member.plan} />
-            <MemberStatusBadge status={member.status} />
-            {member.suspendedAt ? <strong className="text-warn">Suspended</strong> : null}
-          </p>
+        <div className="flex items-center gap-4">
+          <Avatar name={member.name} src={member.avatar} className="h-16 w-16 text-[1.5em]" />
+          <div>
+            <h2 className="m-0 text-[1.8em]">{member.name}</h2>
+            <p className="m-0 mt-1.5 flex flex-wrap items-center gap-3 text-muted">
+              {member.username ? <span className="font-semibold">@{member.username}</span> : null}
+              <span>{member.email}</span>
+              {member.age !== null ? <span>Age {member.age}</span> : null}
+              <PlanBadge plan={member.plan} />
+              <MemberStatusBadge status={member.status} />
+              {member.suspendedAt ? <strong className="text-warn">Suspended</strong> : null}
+            </p>
+          </div>
         </div>
 
         <dl className="flex flex-wrap gap-6">

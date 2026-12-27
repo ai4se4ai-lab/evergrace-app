@@ -34,12 +34,14 @@ export function startWorker(): void {
 export async function pruneExpired(now = new Date()) {
   const expired = { expires: { lt: now } };
   const monthAgo = new Date(now.getTime() - 30 * DAY);
-  const [sessions, links, staff, events, limits] = await Promise.all([
+  const [sessions, links, staff, events, limits, emailChanges] = await Promise.all([
     prisma.session.deleteMany({ where: expired }),
     prisma.magicLinkToken.deleteMany({ where: expired }),
     prisma.staffToken.deleteMany({ where: expired }),
     prisma.outboxEvent.deleteMany({ where: { status: "DONE", processedAt: { lt: monthAgo } } }),
     prisma.rateLimit.deleteMany({ where: { windowStart: { lt: new Date(now.getTime() - DAY) } } }),
+    // Well after both of its links have stopped working.
+    prisma.emailChange.deleteMany({ where: { createdAt: { lt: monthAgo } } }),
   ]);
   return {
     sessions: sessions.count,
@@ -47,5 +49,6 @@ export async function pruneExpired(now = new Date()) {
     staffTokens: staff.count,
     events: events.count,
     rateLimits: limits.count,
+    emailChanges: emailChanges.count,
   };
 }

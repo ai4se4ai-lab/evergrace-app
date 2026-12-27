@@ -5,7 +5,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { destroySession, requireViewer, touchLastActive, type Viewer } from "@/lib/auth";
+import { avatarKey } from "@/lib/avatars";
 import { prisma } from "@/lib/db";
+import { removeMedia } from "@/lib/media/storage";
+import { withinLimit } from "@/lib/rate-limit";
 import { emailConfigured } from "@/lib/env";
 import type { SetupNotice } from "@/lib/setup";
 import { canFollow, progressPercent } from "@/lib/domain";
@@ -21,7 +24,7 @@ import {
   savedVideoSchema,
 } from "@/lib/validation";
 
-export type ActionResult = { ok: boolean; message?: string; setup?: SetupNotice };
+export type ActionResult = { ok: boolean; message?: string; setup?: SetupNotice; /** The field the message is about. */ field?: string };
 
 const NOT_AVAILABLE: ActionResult = { ok: false, message: "That video isn’t available to you." };
 
@@ -198,12 +201,32 @@ export async function confirmSafety(): Promise<ActionResult> {
 export async function updateProfile(input: unknown): Promise<ActionResult> {
   const viewer = await requireViewer();
   const parsed = profileSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  if (!parsed.success) {
+    const [issue] = parsed.error.issues;
+    return { ok: false, field: String(issue.path[0]), message: issue.message };
+  }
 
-  await prisma.user.update({
-    where: { id: viewer.id },
-    data: { name: parsed.data.name || null, age: parsed.data.age ?? null },
-  });
+  const { name, age, username } = parsed.data;
+  // Saying a name is taken reveals that it exists, so it can't be asked endlessly.
+  if (username && username !== viewer.username && !(await withinLimit(`username:${viewer.id}`, 20, 15 * 60))) {
+    return { ok: false, message: "Too many attempts. Please wait 15 minutes and try again." };
+  }
+  try {
+    await prisma.user.update({
+      where: { id: viewer.id },
+      data: {
+        name: name || null,
+        username: username === undefined ? undefined : username || null,
+        // Staff are not asked for their age.
+        age: viewer.role === "MEMBER" ? (age ?? null) : undefined,
+      },
+    });
+  } catch (error) {
+    if (isDuplicate(error)) {
+      return { ok: false, field: "username", message: "That username is taken. Please try another." };
+    }
+    throw error;
+  }
   revalidatePath("/", "layout");
   return { ok: true, message: "Your details are saved." };
 }
@@ -212,7 +235,7 @@ export async function updateNotificationSettings(input: unknown): Promise<Action
   const viewer = await requireViewer();
   const data = notificationSettingsSchema.parse(input);
   await prisma.user.update({ where: { id: viewer.id }, data });
-  revalidatePath("/account");
+  revalidatePath("/", "layout");
   return {
     ok: true,
     message: "Your notification choices are saved.",
@@ -242,5 +265,6 @@ export async function deleteAccount(confirmation: string): Promise<ActionResult>
   await destroySession();
   await prisma.magicLinkToken.deleteMany({ where: { email: viewer.email } });
   await prisma.user.delete({ where: { id: viewer.id } });
+  await removeMedia("avatars", avatarKey(viewer.avatar));
   redirect("/?deleted=1");
 }

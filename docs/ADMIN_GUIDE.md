@@ -211,6 +211,23 @@ The database, web address, signing secrets, media folder and background worker a
 They need access to the server and a restart, and a mistake there could lock everyone out.
 Changes are recorded under Activity by name, never by value.
 
+## Your account
+
+`/admin/account`, also under your picture at the top right. Change your picture,
+name, username, email address and password, and sign out other devices.
+
+- **Email address:** enter the new one and your password, then open the link sent
+  to the new address and press Confirm. Until then nothing changes. The old
+  address is told, and can undo it for 7 days.
+- **Username:** optional. Sign in with it instead of your email address.
+- **Password:** at least 12 characters. Changing it signs out your other devices.
+
+Changes to a staff address or password are recorded under Activity.
+
+If you change the address of the first staff account, also change
+`SEED_ADMIN_EMAIL` on the server. Otherwise seeding again (`SEED=always`) makes a
+second staff account with the old address and the default password.
+
 ## Conventions
 
 - **Destructive actions always confirm**, and the dialog names the collateral

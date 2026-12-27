@@ -2,7 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { signOut } from "@/actions/auth";
+import {
+  AccountColumns,
+  AccountSection,
+  EmailChangedBanner,
+  IdentityBanner,
+  SecuritySection,
+} from "@/components/account/layout";
+import { SignOutButton } from "@/components/account/sign-out-button";
 import {
   DeleteAccountForm,
   KeepPlanButton,
@@ -11,9 +18,10 @@ import {
 } from "@/components/account-forms";
 import { ManagePlanButton } from "@/components/manage-plan-button";
 import { ReadAloudHeading } from "@/components/preferences-provider";
-import { Button, buttonClass } from "@/components/ui/button";
+import { buttonClass } from "@/components/ui/button";
 import { PlanBadge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { getSecurity } from "@/lib/account";
 import { getViewer } from "@/lib/auth";
 import { createBillingProvider, upgradesAvailable } from "@/lib/billing";
 import { formatCents } from "@/lib/billing/rules";
@@ -22,15 +30,24 @@ import { PLAN_LABEL, PLAN_PERKS, type Plan, PLAN_UNLOCKS, TRACK_DESCRIPTION, TRA
 
 export const metadata: Metadata = { title: "Your account" };
 
+const SECTIONS = [
+  { id: "profile", label: "Profile" },
+  { id: "security", label: "Sign-in & security" },
+  { id: "plan", label: "Plan & track" },
+  { id: "notifications", label: "Notifications" },
+  { id: "information", label: "Your information" },
+];
+
 export default async function AccountPage({
   searchParams,
 }: {
-  searchParams: Promise<{ upgraded?: string; cancelled?: string; changed?: string }>;
+  searchParams: Promise<{ upgraded?: string; cancelled?: string; changed?: string; email?: string }>;
 }) {
   const viewer = await getViewer();
   if (!viewer) redirect("/login?next=/account");
+  if (viewer.role === "ADMIN") redirect("/admin/account");
 
-  const [{ upgraded, cancelled, changed }, user] = await Promise.all([
+  const [{ upgraded, cancelled, changed, email: emailChange }, user, security] = await Promise.all([
     searchParams,
     prisma.user.findUniqueOrThrow({
       where: { id: viewer.id },
@@ -40,20 +57,22 @@ export default async function AccountPage({
         invoices: { orderBy: { createdAt: "desc" }, take: 24 },
       },
     }),
+    getSecurity(viewer),
   ]);
   const { healthAnswers: checkIn, subscription, invoices } = user;
   const pendingPlan = subscription?.pendingPlan as Plan | null | undefined;
   const periodEnd = subscription?.currentPeriodEnd;
 
   return (
-    <main className="mx-auto max-w-[900px] px-7 pb-20 pt-11">
+    <main className="mx-auto max-w-[1100px] px-4 pb-20 pt-9 sm:px-7">
       <ReadAloudHeading text="Your account" />
 
-      <h1 className="m-0 mb-1.5 text-[2.4em]">Your account</h1>
-      <p className="mb-8 text-[1.25em] text-muted">
-        Your plan, your details, and what we send you.
+      <h1 className="m-0 mb-1 text-[2.2em] leading-tight">Your account</h1>
+      <p className="mb-6 text-[1.15em] text-muted">
+        Your details, how you sign in, your plan, and what we send you.
       </p>
 
+      {emailChange === "changed" ? <EmailChangedBanner /> : null}
       {upgraded ? (
         <p role="status" className="mb-6 rounded-card border-2 border-success bg-success-soft px-5 py-4 font-semibold text-success">
           {viewer.plan === "BASIC"
@@ -72,156 +91,148 @@ export default async function AccountPage({
         </p>
       ) : null}
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card className="flex flex-col">
-          <h2 className="m-0 mb-1.5 text-[1.35em]">Your plan</h2>
-          <PlanBadge plan={viewer.plan} className="mt-2 self-start text-[0.95em]" />
-          <p className="mt-3.5 text-[1.02em] text-muted">{PLAN_UNLOCKS[viewer.plan]}</p>
-          <ul role="list" className="mb-6 mt-2 flex list-none flex-col gap-2 p-0">
-            {PLAN_PERKS[viewer.plan].map((perk) => (
-              <li key={perk} className="flex gap-2">
-                <span className="text-success" aria-hidden>
-                  ✓
-                </span>
-                {perk}
-              </li>
-            ))}
-          </ul>
-          {subscription?.status === "PAST_DUE" ? (
-            <p className="mb-4 rounded-control border-2 border-[var(--notice-line)] bg-[var(--notice-bg)] px-4 py-3 font-semibold text-[var(--notice-fg)]">
-              Your last payment didn’t go through. Please update your card to keep your plan.
-            </p>
-          ) : null}
-          {pendingPlan && periodEnd ? (
-            <div className="mb-4 rounded-control border-2 border-[var(--notice-line)] bg-[var(--notice-bg)] px-4 py-3">
-              <p className="m-0 mb-3 text-[var(--notice-fg)]">
-                You move to {PLAN_LABEL[pendingPlan]} on {longDate(periodEnd)}. Until then nothing
-                changes.
-              </p>
-              {subscription.provider === "local" ? (
-                <KeepPlanButton label={`Stay on ${PLAN_LABEL[viewer.plan]}`} />
-              ) : null}
-            </div>
-          ) : subscription?.provider === "comp" && subscription.status === "ACTIVE" ? (
-            <p className="mb-4 text-muted">Given to you by EverGrace staff, at no charge.</p>
-          ) : periodEnd ? (
-            <p className="mb-4 text-muted">Renews on {longDate(periodEnd)}.</p>
-          ) : null}
-          <ManagePlanButton className="mt-auto w-full" />
-          <p className="m-0 mt-3 text-[0.92em] text-muted">
-            {createBillingProvider().name === "stripe"
-              ? "Payments and cancellation are handled by Stripe."
-              : upgradesAvailable()
-                ? "Test billing: this site isn’t connected to a payment provider, so no money is taken."
-                : "Online payments aren’t set up yet, so plans can’t be upgraded here."}
-          </p>
-        </Card>
+      <IdentityBanner viewer={viewer}>
+        <PlanBadge plan={viewer.plan} />
+      </IdentityBanner>
 
-        <Card className="flex flex-col">
-          <h2 className="m-0 mb-1.5 text-[1.35em]">Your track</h2>
-          {viewer.track ? (
-            <>
-              <span className="mt-2 self-start rounded-full bg-accent-soft px-4 py-2 font-semibold text-accent-dark">
-                {TRACK_LABEL[viewer.track]}
-              </span>
-              <p className="mt-3.5 text-[1.02em] text-muted">
-                {TRACK_DESCRIPTION[viewer.track]}
-              </p>
-              {checkIn ? (
-                <p className="m-0 mt-auto text-[0.95em] text-muted">
-                  Last answered{" "}
-                  {longDate(checkIn.answeredAt)}.
-                  {viewer.intensityClearedAt
-                    ? ` You unlocked moderate sessions on ${longDate(viewer.intensityClearedAt)}.`
-                    : ""}
-                </p>
-              ) : null}
-              <Link
-                href="/onboarding"
-                className="mt-4 font-bold text-accent-dark underline underline-offset-[3px]"
-              >
-                Retake the health check-in
-              </Link>
-            </>
-          ) : (
-            <>
-              <p className="mt-2 text-muted">
-                You haven’t taken the health check-in yet. It’s four questions and it decides which
-                movements we suggest.
-              </p>
-              <Link
-                href="/onboarding"
-                className="mt-auto font-bold text-accent-dark underline underline-offset-[3px]"
-              >
-                Take the check-in
-              </Link>
-            </>
-          )}
-        </Card>
-
-        <Card>
-          <h2 className="m-0 mb-4 text-[1.35em]">Your details</h2>
-          <ProfileForm name={user.name} age={user.age} />
-        </Card>
-
-        <Card id="notifications" className="scroll-mt-28">
-          <h2 className="m-0 mb-1.5 text-[1.35em]">Notifications</h2>
-          <p className="m-0 mb-4 text-muted">How should we tell you about new videos?</p>
-          <NotificationSettings inApp={user.notifyInApp} email={user.notifyEmail} />
-        </Card>
-
-        {invoices.length > 0 ? (
-          <Card className="md:col-span-2">
-            <h2 className="m-0 mb-4 text-[1.35em]">Payments</h2>
-            <div role="region" aria-label="Payments" tabIndex={0} className="relative overflow-x-auto">
-              <table className="w-full border-collapse text-left">
-                <thead>
-                  <tr className="border-b-2 border-line text-muted">
-                    <th scope="col" className="py-2 pr-4">Date</th>
-                    <th scope="col" className="py-2 pr-4">What for</th>
-                    <th scope="col" className="py-2 text-right">Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {invoices.map((invoice) => (
-                    <tr key={invoice.id} className="border-b border-line">
-                      <td className="py-3 pr-4 whitespace-nowrap">{longDate(invoice.createdAt)}</td>
-                      <td className="py-3 pr-4">
-                        {invoice.description}
-                        {invoice.provider === "local" ? (
-                          <span className="text-muted"> (test, not charged)</span>
-                        ) : null}
-                      </td>
-                      <td className="py-3 text-right font-semibold">
-                        {formatCents(invoice.amountCents)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+      <AccountColumns sections={SECTIONS}>
+        <AccountSection id="profile" title="Profile" hint="What we call you.">
+          <Card>
+            <ProfileForm name={user.name} username={user.username} age={user.age} />
           </Card>
-        ) : null}
+        </AccountSection>
 
-        <Card className="md:col-span-2">
-          <h2 className="m-0 mb-1.5 text-[1.35em]">Sign-in details</h2>
-          <p className="m-0 text-[1.02em] text-muted">
-            You sign in with a magic link sent to <strong className="text-fg">{viewer.email}</strong>{" "}
-            — there is no password to remember.
-          </p>
-          <form action={signOut} className="mt-6">
-            <Button type="submit" variant="outline" size="lg">
-              Sign out
-            </Button>
-          </form>
-        </Card>
+        <SecuritySection security={security}>
+          <SignOutButton />
+        </SecuritySection>
 
-        {viewer.role === "MEMBER" ? (
-          <Card className="md:col-span-2">
-            <h2 className="m-0 mb-1.5 text-[1.35em]">Your information</h2>
-            <p className="m-0 mb-4 text-muted">
-              Download everything we hold about you, or close your account.
+        <AccountSection id="plan" title="Plan & track" hint="What you can watch, and what we suggest." columns>
+          <Card className="flex flex-col">
+            <h3 className="m-0 mb-1.5 text-[1.2em]">Your plan</h3>
+            <PlanBadge plan={viewer.plan} className="mt-2 self-start text-[0.95em]" />
+            <p className="mt-3.5 text-[1.02em] text-muted">{PLAN_UNLOCKS[viewer.plan]}</p>
+            <ul role="list" className="mb-6 mt-2 flex list-none flex-col gap-2 p-0">
+              {PLAN_PERKS[viewer.plan].map((perk) => (
+                <li key={perk} className="flex gap-2">
+                  <span className="text-success" aria-hidden>
+                    ✓
+                  </span>
+                  {perk}
+                </li>
+              ))}
+            </ul>
+            {subscription?.status === "PAST_DUE" ? (
+              <p className="mb-4 rounded-control border-2 border-[var(--notice-line)] bg-[var(--notice-bg)] px-4 py-3 font-semibold text-[var(--notice-fg)]">
+                Your last payment didn’t go through. Please update your card to keep your plan.
+              </p>
+            ) : null}
+            {pendingPlan && periodEnd ? (
+              <div className="mb-4 rounded-control border-2 border-[var(--notice-line)] bg-[var(--notice-bg)] px-4 py-3">
+                <p className="m-0 mb-3 text-[var(--notice-fg)]">
+                  You move to {PLAN_LABEL[pendingPlan]} on {longDate(periodEnd)}. Until then nothing
+                  changes.
+                </p>
+                {subscription.provider === "local" ? (
+                  <KeepPlanButton label={`Stay on ${PLAN_LABEL[viewer.plan]}`} />
+                ) : null}
+              </div>
+            ) : subscription?.provider === "comp" && subscription.status === "ACTIVE" ? (
+              <p className="mb-4 text-muted">Given to you by EverGrace staff, at no charge.</p>
+            ) : periodEnd ? (
+              <p className="mb-4 text-muted">Renews on {longDate(periodEnd)}.</p>
+            ) : null}
+            <ManagePlanButton className="mt-auto w-full" />
+            <p className="m-0 mt-3 text-[0.92em] text-muted">
+              {createBillingProvider().name === "stripe"
+                ? "Payments and cancellation are handled by Stripe."
+                : upgradesAvailable()
+                  ? "Test billing: this site isn’t connected to a payment provider, so no money is taken."
+                  : "Online payments aren’t set up yet, so plans can’t be upgraded here."}
             </p>
+          </Card>
+          <Card className="flex flex-col">
+            <h3 className="m-0 mb-1.5 text-[1.2em]">Your track</h3>
+            {viewer.track ? (
+              <>
+                <span className="mt-2 self-start rounded-full bg-accent-soft px-4 py-2 font-semibold text-accent-dark">
+                  {TRACK_LABEL[viewer.track]}
+                </span>
+                <p className="mt-3.5 text-[1.02em] text-muted">
+                  {TRACK_DESCRIPTION[viewer.track]}
+                </p>
+                {checkIn ? (
+                  <p className="m-0 mt-auto text-[0.95em] text-muted">
+                    Last answered{" "}
+                    {longDate(checkIn.answeredAt)}.
+                    {viewer.intensityClearedAt
+                      ? ` You unlocked moderate sessions on ${longDate(viewer.intensityClearedAt)}.`
+                      : ""}
+                  </p>
+                ) : null}
+                <Link
+                  href="/onboarding"
+                  className="mt-4 font-bold text-accent-dark underline underline-offset-[3px]"
+                >
+                  Retake the health check-in
+                </Link>
+              </>
+            ) : (
+              <>
+                <p className="mt-2 text-muted">
+                  You haven’t taken the health check-in yet. It’s four questions and it decides which
+                  movements we suggest.
+                </p>
+                <Link
+                  href="/onboarding"
+                  className="mt-auto font-bold text-accent-dark underline underline-offset-[3px]"
+                >
+                  Take the check-in
+                </Link>
+              </>
+            )}
+          </Card>
+          {invoices.length > 0 ? (
+            <Card className="md:col-span-2">
+              <h3 className="m-0 mb-4 text-[1.2em]">Payments</h3>
+              <div role="region" aria-label="Payments" tabIndex={0} className="relative overflow-x-auto">
+                <table className="w-full border-collapse text-left">
+                  <thead>
+                    <tr className="border-b-2 border-line text-muted">
+                      <th scope="col" className="py-2 pr-4">Date</th>
+                      <th scope="col" className="py-2 pr-4">What for</th>
+                      <th scope="col" className="py-2 text-right">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {invoices.map((invoice) => (
+                      <tr key={invoice.id} className="border-b border-line">
+                        <td className="py-3 pr-4 whitespace-nowrap">{longDate(invoice.createdAt)}</td>
+                        <td className="py-3 pr-4">
+                          {invoice.description}
+                          {invoice.provider === "local" ? (
+                            <span className="text-muted"> (test, not charged)</span>
+                          ) : null}
+                        </td>
+                        <td className="py-3 text-right font-semibold">
+                          {formatCents(invoice.amountCents)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          ) : null}
+        </AccountSection>
+
+        <AccountSection id="notifications" title="Notifications" hint="How should we tell you about new videos?">
+          <Card>
+            <NotificationSettings inApp={user.notifyInApp} email={user.notifyEmail} />
+          </Card>
+        </AccountSection>
+
+        <AccountSection id="information" title="Your information" hint="Download everything we hold about you, or close your account.">
+          <Card>
             <a href="/api/account/export" download className={buttonClass("outline")}>
               Download my information
             </a>
@@ -229,8 +240,8 @@ export default async function AccountPage({
               <DeleteAccountForm email={viewer.email} />
             </div>
           </Card>
-        ) : null}
-      </div>
+        </AccountSection>
+      </AccountColumns>
     </main>
   );
 }

@@ -572,6 +572,7 @@ export type RosterRow = {
   id: string;
   name: string;
   email: string;
+  avatar: string | null;
   age: number | null;
   track: Track | null;
   plan: Plan;
@@ -620,6 +621,7 @@ export async function getRoster(filter: RosterFilter): Promise<RosterRow[]> {
       id: user.id,
       name: user.name ?? user.email,
       email: user.email,
+      avatar: user.avatar,
       age: user.age,
       track: (user.track as Track | null) ?? null,
       plan: user.plan as Plan,
@@ -795,6 +797,8 @@ export async function getMemberDetail(userId: string) {
     id: user.id,
     name: user.name ?? user.email,
     email: user.email,
+    username: user.username,
+    avatar: user.avatar,
     age: user.age,
     plan: user.plan as Plan,
     track: (user.track as Track | null) ?? null,

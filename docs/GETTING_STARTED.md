@@ -49,7 +49,7 @@ With `SMTP_HOST` empty the sign-in link is shown on the page and in the terminal
 | **Seated track** (Margaret, Premium, with a longer history) | `/login` with `margaret-ellison@example.com` |
 | **New member** | `/onboarding`, any email address |
 
-Members have no password: ask for a link at `/login`, then open it from the
+Members start without a password: ask for a link at `/login`, then open it from the
 mailbox (http://localhost:8025 with Docker, or shown on the page without SMTP).
 
 A database made before these accounts existed gets them from `npm run db:seed`,

@@ -166,7 +166,7 @@ function EventForm({
                       onClick={() => setWeekdays(on ? weekdays.filter((item) => item !== index) : [...weekdays, index])}
                       className={cn(
                         "min-h-touch min-w-[56px] rounded-control border-2 px-3 font-bold transition-colors",
-                        on ? "border-accent bg-accent text-white" : "border-line text-muted hover:bg-accent-soft",
+                        on ? "border-accent bg-accent text-onaccent" : "border-line text-muted hover:bg-accent-soft",
                       )}
                     >
                       {name.slice(0, 3)}

@@ -87,8 +87,13 @@ export function Calendar({
 
   // The address follows the screen, so a view can be bookmarked or sent.
   useEffect(() => {
-    const url = `/admin/calendar?view=${view}&date=${day}`;
-    if (url !== location.pathname + location.search) window.history.replaceState(null, "", url);
+    // A moment later, because on a fresh load Next.js is not yet listening. It
+    // would keep the old address, and open what it asked for again after saving.
+    const timer = setTimeout(() => {
+      const url = `/admin/calendar?view=${view}&date=${day}`;
+      if (url !== location.pathname + location.search) window.history.replaceState(null, "", url);
+    });
+    return () => clearTimeout(timer);
   }, [view, day, asked]);
 
   const [from, to] = rangeOf(view, day);
@@ -232,7 +237,7 @@ export function Calendar({
               onClick={() => setView(name)}
               className={cn(
                 "min-h-touch rounded-[7px] px-3.5 font-bold transition-colors sm:px-4",
-                view === name ? "bg-accent text-white" : "text-muted hover:bg-accent-soft",
+                view === name ? "bg-accent text-onaccent" : "text-muted hover:bg-accent-soft",
               )}
             >
               {VIEW_LABEL[name]}

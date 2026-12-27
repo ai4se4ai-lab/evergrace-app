@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash, randomBytes } from "node:crypto";
 import type { User } from "@prisma/client";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 
@@ -22,6 +22,8 @@ export type Viewer = {
   id: string;
   email: string;
   name: string | null;
+  username: string | null;
+  avatar: string | null;
   role: Role;
   plan: Plan;
   track: Track | null;
@@ -36,6 +38,8 @@ function toViewer(user: User): Viewer {
     id: user.id,
     email: user.email,
     name: user.name,
+    username: user.username,
+    avatar: user.avatar,
     role: user.role as Role,
     plan: user.plan as Plan,
     track: user.track as Track | null,
@@ -107,12 +111,24 @@ export async function requireStaffPage(): Promise<Viewer> {
 
 export class AuthError extends Error {}
 
-export async function createSession(userId: string): Promise<void> {
+/** The session behind this request, whoever it belongs to. */
+export async function currentSession() {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  return token ? prisma.session.findUnique({ where: { sessionToken: hashToken(token) } }) : null;
+}
+
+export async function createSession(userId: string, { byLink = false } = {}): Promise<void> {
   const token = randomBytes(32).toString("hex");
   const expires = new Date(Date.now() + SESSION_DAYS * 86_400_000);
 
   await prisma.session.create({
-    data: { sessionToken: hashToken(token), userId, expires },
+    data: {
+      sessionToken: hashToken(token),
+      userId,
+      expires,
+      byLink,
+      userAgent: (await headers()).get("user-agent")?.slice(0, 300),
+    },
   });
   await prisma.user.update({ where: { id: userId }, data: { lastActiveAt: new Date() } });
 
@@ -181,6 +197,23 @@ export async function issueMagicLink(
   };
 }
 
+/** The account that used this address has moved to another one within the last week. */
+export class AddressMoved extends Error {}
+
+export const UNDO_DAYS = 7;
+
+/** An address given up so recently that its owner may still take the account back. */
+export async function recentlyLeft(email: string, exceptUserId?: string): Promise<boolean> {
+  const since = new Date(Date.now() - UNDO_DAYS * 86_400_000);
+  const [current, change] = await Promise.all([
+    prisma.user.count({ where: { email } }),
+    prisma.emailChange.findFirst({
+      where: { oldEmail: email, confirmedAt: { gt: since }, userId: exceptUserId ? { not: exceptUserId } : undefined },
+    }),
+  ]);
+  return current === 0 && change !== null;
+}
+
 /**
  * Spends a sign-in link and signs the member in, creating the account on first
  * use. Returns null when it is unknown, expired, already used, or the account is
@@ -200,6 +233,9 @@ export async function consumeMagicLink(
   if (count === 0) return null;
   const record = await prisma.magicLinkToken.findUniqueOrThrow({ where: { tokenHash } });
 
+  // Making an account here would stop the old address from taking its own back.
+  if (await recentlyLeft(record.email)) throw new AddressMoved();
+
   const user = await prisma.user.upsert({
     where: { email: record.email },
     update: { lastActiveAt: now },
@@ -216,7 +252,7 @@ export async function consumeMagicLink(
     await saveCheckIn(user.id, pending.answers);
   }
 
-  await createSession(user.id);
+  await createSession(user.id, { byLink: true });
   const fresh = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
   return { viewer: toViewer(fresh), redirectTo: record.redirectTo };
 }
@@ -237,23 +273,30 @@ export async function saveCheckIn(userId: string, answers: HealthAnswers): Promi
 }
 
 // ---------------------------------------------------------------------------
-// Admin sign-in: email + password
+// Password sign-in: always for staff, and for members who have added one
 // ---------------------------------------------------------------------------
 
+/** `login` is an email address or a username. */
+export async function verifyCredentials(
+  login: string,
+  password: string,
+): Promise<{ ok: true; userId: string; role: Role } | { ok: false }> {
+  const name = normalizeEmail(login);
+  const user = await prisma.user.findUnique({ where: name.includes("@") ? { email: name } : { username: name } });
+
+  // Compare against a dummy hash when there is no such account or it has no
+  // password, so the response time does not reveal which accounts exist.
+  const matches = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
+  if (!user?.passwordHash || !matches || user.suspendedAt) return { ok: false };
+  return { ok: true, userId: user.id, role: user.role as Role };
+}
+
 export async function verifyAdminCredentials(
-  rawEmail: string,
+  login: string,
   password: string,
 ): Promise<{ ok: true; userId: string } | { ok: false }> {
-  const email = normalizeEmail(rawEmail);
-  const user = await prisma.user.findUnique({ where: { email } });
-
-  // Compare against a dummy hash when the account is missing or member-only so
-  // the response time does not reveal which emails are admin accounts.
-  const hash = user?.role === "ADMIN" && user.passwordHash ? user.passwordHash : DUMMY_HASH;
-  const matches = await bcrypt.compare(password, hash);
-
-  if (!user || user.role !== "ADMIN" || !user.passwordHash || !matches) return { ok: false };
-  return { ok: true, userId: user.id };
+  const result = await verifyCredentials(login, password);
+  return result.ok && result.role === "ADMIN" ? { ok: true, userId: result.userId } : { ok: false };
 }
 
 const DUMMY_HASH = bcrypt.hashSync("no account has this password", 10);
@@ -322,13 +365,13 @@ export async function redeemStaffToken(token: string, password: string): Promise
       // The account may have been removed since the link was sent.
       const user = await tx.user.findFirst({ where: { email: record.email, role: "ADMIN" } });
       if (!user) return null;
-      await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
+      await tx.user.update({ where: { id: user.id }, data: { passwordHash, passwordChangedAt: new Date() } });
       await tx.session.deleteMany({ where: { userId: user.id } });
       return user.id;
     }
     const user = await tx.user.upsert({
       where: { email: record.email },
-      update: { role: "ADMIN", passwordHash, name: record.name ?? undefined, suspendedAt: null },
+      update: { role: "ADMIN", passwordHash, passwordChangedAt: new Date(), name: record.name ?? undefined, suspendedAt: null },
       create: { email: record.email, role: "ADMIN", passwordHash, name: record.name },
     });
     await tx.session.deleteMany({ where: { userId: user.id } });

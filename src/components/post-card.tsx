@@ -23,7 +23,7 @@ export function PostCard({ post, level = 2 }: { post: PostSummary; level?: 2 | 3
   return (
     <article className="flex flex-col overflow-hidden rounded-[18px] border-2 border-line bg-surface transition-transform hover:-translate-y-[3px] hover:border-accent">
       <Poster src={post.thumbnailUrl ?? postArt(post.slug, post.category)} className="h-[190px]">
-        <span className="absolute left-3 top-3 rounded-full bg-accent px-3 py-[5px] text-[0.85em] font-semibold text-white">
+        <span className="absolute left-3 top-3 rounded-full bg-accent px-3 py-[5px] text-[0.85em] font-semibold text-onaccent">
           {post.category}
         </span>
       </Poster>

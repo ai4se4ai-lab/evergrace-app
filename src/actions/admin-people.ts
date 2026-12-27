@@ -3,9 +3,11 @@
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
-import { issueStaffToken, normalizeEmail, requireAdmin } from "@/lib/auth";
+import { issueStaffToken, normalizeEmail, recentlyLeft, requireAdmin } from "@/lib/auth";
 import { BillingError, grantComplimentaryPlan } from "@/lib/billing/service";
+import { avatarKey } from "@/lib/avatars";
 import { prisma } from "@/lib/db";
+import { removeMedia } from "@/lib/media/storage";
 import { emailConfigured } from "@/lib/env";
 import { emailFailureNotice, staffEmailNotice } from "@/lib/setup";
 import { PLAN_LABEL, PLANS, type Plan } from "@/lib/domain";
@@ -76,6 +78,10 @@ export async function inviteStaff(input: unknown): Promise<AdminResult & { devUr
     };
   }
 
+  if (await recentlyLeft(email)) {
+    return { ok: false, message: "An account moved away from that address in the last week. Please try again later." };
+  }
+
   let link;
   try {
     link = await issueStaffToken("INVITE", email, parsed.data.name);
@@ -128,8 +134,8 @@ export async function removeStaff(userId: string): Promise<AdminResult> {
   }
   const removed = await prisma.$transaction(async (tx) => {
     // Lock every staff row, so two people cannot remove each other at once.
-    const rows = await tx.$queryRaw<{ id: string; email: string }[]>`
-      SELECT "id", "email" FROM "User" WHERE "role" = 'ADMIN' ORDER BY "id" FOR UPDATE`;
+    const rows = await tx.$queryRaw<{ id: string; email: string; avatar: string | null }[]>`
+      SELECT "id", "email", "avatar" FROM "User" WHERE "role" = 'ADMIN' ORDER BY "id" FOR UPDATE`;
     const target = rows.find((row) => row.id === userId);
     if (!target || !rows.some((row) => row.id === staff.id)) return null;
     await tx.staffToken.deleteMany({ where: { email: target.email } });
@@ -137,6 +143,7 @@ export async function removeStaff(userId: string): Promise<AdminResult> {
     return target;
   });
   if (!removed) return { ok: false, message: "Unknown staff account." };
+  await removeMedia("avatars", avatarKey(removed.avatar));
   await audit(staff, "Removed staff", removed.email);
   revalidatePath("/admin/staff");
   return { ok: true, message: `${removed.email} no longer has access.` };

@@ -84,7 +84,7 @@ function DayNumber({ day, today, onClick, muted }: { day: string; today: string;
       aria-current={day === today ? "date" : undefined}
       className={cn(
         "flex h-8 min-w-8 self-center items-center justify-center rounded-full px-1.5 font-bold transition-colors",
-        day === today ? "bg-accent text-white hover:bg-accent-dark" : "hover:bg-accent-soft",
+        day === today ? "bg-accent text-onaccent hover:bg-accent-dark" : "hover:bg-accent-soft",
         muted && day !== today && "font-semibold text-muted",
       )}
     >
@@ -326,7 +326,7 @@ export function YearView({ day, today, items, onDay }: ViewProps) {
                     "flex aspect-square items-center justify-center rounded-md",
                     !inMonth(on) && "invisible",
                     map.has(on) && "bg-accent-soft font-bold text-accent-dark underline",
-                    on === today && "bg-accent text-white",
+                    on === today && "bg-accent text-onaccent",
                   )}
                 >
                   {Number(on.slice(8))}

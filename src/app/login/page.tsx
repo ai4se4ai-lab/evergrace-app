@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { LogoMark } from "@/components/logo";
-import { MagicLinkForm } from "@/components/magic-link-form";
+import { SignInForms } from "@/components/sign-in-forms";
 import { getViewer } from "@/lib/auth";
 import { safePath } from "@/lib/urls";
 
@@ -11,6 +11,7 @@ export const metadata: Metadata = { title: "Log in" };
 
 const ERRORS: Record<string, string> = {
   expired: "That sign-in link has expired or was already used. Enter your email for a new one.",
+  moved: "This account moved to a new email address a short time ago. If that was you, use the new one. If it wasn’t, open our email about the change and choose “This wasn’t me”.",
   "missing-token": "That link was incomplete. Please request a new one.",
 };
 
@@ -29,7 +30,7 @@ export default async function LoginPage({
         <LogoMark className="mx-auto mb-[22px] block h-[68px] w-[68px]" />
         <h1 className="m-0 mb-3 text-[2.2em]">Welcome back</h1>
         <p className="mx-auto mb-[30px] max-w-[40ch] text-[1.2em] text-muted">
-          Enter your email and we’ll send you a magic link to sign in — no password needed.
+          We’ll email you a magic link to sign in, so there’s no password to remember.
         </p>
 
         {error && ERRORS[error] ? (
@@ -41,7 +42,7 @@ export default async function LoginPage({
           </p>
         ) : null}
 
-        <MagicLinkForm next={next} />
+        <SignInForms next={next} />
 
         <p className="mt-6 text-[1.05em] text-muted">
           New here?{" "}

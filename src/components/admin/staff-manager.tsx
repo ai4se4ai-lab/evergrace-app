@@ -1,17 +1,19 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 
 import { cancelInvite, inviteStaff, removeStaff } from "@/actions/admin-people";
 import { ActionMessage, type ActionOutcome } from "@/components/admin/action-message";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { useDataRefresh } from "@/components/admin/use-data-refresh";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 
 type Props = {
   selfId: string;
-  staff: { id: string; name: string | null; email: string }[];
+  staff: { id: string; name: string | null; email: string; username: string | null; avatar: string | null }[];
   invites: { id: string; email: string; expires: string }[];
 };
 
@@ -58,9 +60,14 @@ export function StaffManager({ selfId, staff, invites }: Props) {
       <h3 className="m-0 mb-3 text-[1.2em]">Staff accounts</h3>
       <ul role="list" className="m-0 flex list-none flex-col gap-3 p-0">
         {staff.map((person) => (
-          <Row key={person.id} title={person.name ?? person.email} detail={person.email}>
+          <Row
+            key={person.id}
+            title={person.name ?? person.email}
+            detail={person.username ? `@${person.username} · ${person.email}` : person.email}
+            picture={<Avatar name={person.name ?? person.email} src={person.avatar} className="h-11 w-11" />}
+          >
             {person.id === selfId ? (
-              <span className="text-muted">You</span>
+              <Link href="/admin/account" className="font-bold text-accent-dark underline">Your account</Link>
             ) : (
               <ConfirmButton
                 label="Remove"
@@ -104,14 +111,17 @@ export function StaffManager({ selfId, staff, invites }: Props) {
 function Row({
   title,
   detail,
+  picture,
   children,
 }: {
   title: string;
   detail: string;
+  picture?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <li className="flex flex-wrap items-center gap-4 rounded-card border-2 border-line bg-bg px-5 py-4">
+      {picture}
       <span className="min-w-[200px] flex-1">
         <strong className="block text-[1.1em]">{title}</strong>
         <span className="text-muted">{detail}</span>

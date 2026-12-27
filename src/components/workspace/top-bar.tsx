@@ -117,19 +117,20 @@ function UserMenu({ area, viewer }: { area: Area; viewer: Viewer }) {
   return (
     <Popover.Root {...useMenu()}>
       <Popover.Trigger className="flex h-[52px] w-[52px] flex-none items-center justify-center rounded-full transition-opacity hover:opacity-85">
-        <Avatar name={name} className="h-11 w-11" />
+        <Avatar name={name} src={viewer.avatar} className="h-11 w-11" />
         <span className="sr-only">Your menu</span>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content align="end" sideOffset={10} aria-label="Your menu" className={cn(panel, "w-[290px]")}>
           <div className="mb-1 border-b border-line px-3 pb-3 pt-2">
             <strong className="block break-words">{name}</strong>
+            {viewer.username ? <span className="block text-[0.92em] font-semibold">@{viewer.username}</span> : null}
             <span className="block break-words text-[0.92em] text-muted">{viewer.email}</span>
             <span className="block text-[0.92em] text-muted">
               {viewer.role === "ADMIN" ? "EverGrace staff" : `${PLAN_LABEL[viewer.plan]} plan`}
             </span>
           </div>
-          <Link href="/account" className={menuItem}>Account</Link>
+          <Link href={viewer.role === "ADMIN" ? "/admin/account" : "/account"} className={menuItem}>Account</Link>
           {viewer.role === "ADMIN" ? (
             area === "admin" ? (
               <Link href="/dashboard" className={menuItem}>See the member side</Link>

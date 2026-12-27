@@ -20,7 +20,7 @@ export function SubTabs({
           className={cn(
             "min-h-touch rounded-full border-2 px-5 py-2.5 font-bold transition-colors",
             tab.active
-              ? "border-accent bg-accent text-white"
+              ? "border-accent bg-accent text-onaccent"
               : "border-line text-muted hover:bg-accent-soft",
           )}
         >

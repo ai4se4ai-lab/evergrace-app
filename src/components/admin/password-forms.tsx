@@ -7,6 +7,7 @@ import { requestPasswordReset, setStaffPassword } from "@/actions/auth";
 import { SetupDialog } from "@/components/setup-dialog";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { PasswordInput } from "@/components/ui/password-input";
 import { keepFields } from "@/lib/keep-fields";
 
 export function ForgotPasswordForm() {
@@ -48,7 +49,7 @@ export function SetPasswordForm({ token }: { token: string }) {
         hint="At least 12 characters. A short sentence works well."
         error={state?.fieldErrors?.password}
       >
-        <Input id="password" name="password" type="password" required autoComplete="new-password" />
+        <PasswordInput id="password" name="password" required autoComplete="new-password" />
       </Field>
       <Field
         label="Type it again"
@@ -56,7 +57,7 @@ export function SetPasswordForm({ token }: { token: string }) {
         className="mt-4"
         error={state?.fieldErrors?.confirm}
       >
-        <Input id="confirm" name="confirm" type="password" required autoComplete="new-password" />
+        <PasswordInput id="confirm" name="confirm" required autoComplete="new-password" />
       </Field>
       {state?.message ? (
         <p role="alert" className="mt-4 font-semibold text-warn">

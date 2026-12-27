@@ -107,7 +107,7 @@ export default async function LandingPage({
         <div className="mb-8 flex flex-wrap justify-center gap-3">
           <Link
             href="/library"
-            className="min-h-[48px] rounded-full border-2 border-accent bg-accent px-[22px] py-3 font-semibold text-[1.05em] text-white"
+            className="min-h-[48px] rounded-full border-2 border-accent bg-accent px-[22px] py-3 font-semibold text-[1.05em] text-onaccent"
           >
             All videos
           </Link>

@@ -1,72 +1,71 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { unstable_rethrow } from "next/navigation";
+import { useState } from "react";
 
 import { keepPlan } from "@/actions/billing";
 import {
   deleteAccount,
   updateNotificationSettings,
   updateProfile,
-  type ActionResult,
 } from "@/actions/member";
-import { SetupDialog } from "@/components/setup-dialog";
+import { Outcome, useAction } from "@/components/account/use-action";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 
-/** Runs an action, shows what it said, and refreshes the page behind it. */
-function useAction() {
-  const router = useRouter();
-  const [result, setResult] = useState<ActionResult | null>(null);
-  const [pending, startTransition] = useTransition();
-  const run = (action: () => Promise<ActionResult>) =>
-    startTransition(async () => {
-      setResult(null);
-      try {
-        setResult(await action());
-        router.refresh();
-      } catch (error) {
-        unstable_rethrow(error);
-        setResult({ ok: false, message: "That didn’t work. Please try again." });
-      }
-    });
-  return { run, pending, result };
-}
-
-function Outcome({ result }: { result: ActionResult | null }) {
-  if (!result?.message) return null;
-  return (
-    <>
-      <p
-        role={result.ok ? "status" : "alert"}
-        className={`m-0 mt-4 font-semibold ${result.ok ? "text-success" : "text-warn"}`}
-      >
-        {result.message}
-      </p>
-      <SetupDialog notice={result.setup} />
-    </>
-  );
-}
-
-export function ProfileForm({ name, age }: { name: string | null; age: number | null }) {
-  const { run, pending, result } = useAction();
+export function ProfileForm({
+  name,
+  username,
+  age,
+  staff = false,
+}: {
+  name: string | null;
+  username: string | null;
+  age: number | null;
+  staff?: boolean;
+}) {
+  const { run, pending, result, errorFor } = useAction();
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        run(() => updateProfile({ name: data.get("name"), age: data.get("age") }));
+        const form = event.currentTarget;
+        const data = new FormData(form);
+        run(() => updateProfile(Object.fromEntries(data)), form);
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
-        <Field label="Your name" htmlFor="name">
+      <div className={staff ? "" : "grid gap-4 sm:grid-cols-[1fr_140px]"}>
+        <Field label="Your name" htmlFor="name" error={errorFor("name")}>
           <Input id="name" name="name" autoComplete="name" maxLength={80} defaultValue={name ?? ""} />
         </Field>
-        <Field label="Your age" htmlFor="age">
-          <Input id="age" name="age" type="number" min={18} max={120} defaultValue={age ?? ""} />
-        </Field>
+        {staff ? null : (
+          <Field label="Your age" htmlFor="age" error={errorFor("age")}>
+            <Input id="age" name="age" type="number" min={18} max={120} defaultValue={age ?? ""} />
+          </Field>
+        )}
       </div>
+      <Field
+        label="Your username"
+        htmlFor="username"
+        className="mt-4"
+        error={errorFor("username")}
+        hint={`Optional. ${staff ? "Sign in with it instead of your email" : "Handy if you sign in with a password"}. Letters, numbers, dots and dashes.`}
+      >
+        <span className="relative block">
+          <span aria-hidden className="absolute inset-y-0 left-4 flex items-center font-semibold text-muted">@</span>
+          <Input
+            // Shows the name as it was saved, in lower case.
+            key={username}
+            id="username"
+            name="username"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={30}
+            defaultValue={username ?? ""}
+            className="pl-10"
+          />
+        </span>
+      </Field>
       <Button type="submit" className="mt-5" disabled={pending}>
         {pending ? "Saving…" : "Save my details"}
       </Button>

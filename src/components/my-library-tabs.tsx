@@ -37,7 +37,7 @@ export function MyLibraryTabs({ library }: { library: DashboardData["library"] }
             value={kind}
             className={cn(
               "min-h-[48px] rounded-full border-2 border-line px-6 py-3 font-bold text-[1.05em]",
-              "data-[state=active]:border-accent data-[state=active]:bg-accent data-[state=active]:text-white",
+              "data-[state=active]:border-accent data-[state=active]:bg-accent data-[state=active]:text-onaccent",
             )}
           >
             {TAB_LABEL[kind]} ({library[kind]?.length ?? 0})

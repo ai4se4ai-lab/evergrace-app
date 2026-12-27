@@ -165,7 +165,7 @@ test("a colleague is invited, sets and resets a password, and is removed", async
     await colleague.goto(linkIn(await emailTo(email, subject)));
     await colleague.getByLabel("New password").fill(password);
     await colleague.getByLabel("Type it again").fill(password);
-    await colleague.locator("form").getByRole("button").click();
+    await colleague.locator("form button[type=submit]").click();
     await expect(colleague).toHaveURL(/\/admin$/);
   };
   await setPassword(/invited/, "first-long-password");
@@ -173,7 +173,7 @@ test("a colleague is invited, sets and resets a password, and is removed", async
   await colleague.context().clearCookies();
   await colleague.goto("/admin/forgot-password");
   await colleague.getByLabel("Work email").fill(email);
-  await colleague.locator("form").getByRole("button").click();
+  await colleague.locator("form button[type=submit]").click();
   await expect(colleague.getByRole("status")).toContainText("If that address belongs");
   await setPassword(/Reset/, "second-long-password");
   await colleague.context().clearCookies();

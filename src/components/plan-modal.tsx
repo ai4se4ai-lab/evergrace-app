@@ -155,7 +155,7 @@ function PlanModal({
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="m-0 text-[1.4em]">{PLAN_LABEL[plan]}</h3>
                     {isCurrent ? (
-                      <span className="rounded-full bg-accent px-2.5 py-[3px] text-[0.78em] font-bold text-white">
+                      <span className="rounded-full bg-accent px-2.5 py-[3px] text-[0.78em] font-bold text-onaccent">
                         Current
                       </span>
                     ) : null}

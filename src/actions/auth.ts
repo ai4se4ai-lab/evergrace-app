@@ -10,13 +10,14 @@ import {
   normalizeEmail,
   redeemStaffToken,
   verifyAdminCredentials,
+  verifyCredentials,
 } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { emailConfigured } from "@/lib/env";
 import { clientIp, isLimited, withinLimit } from "@/lib/rate-limit";
 import { emailFailureNotice, emailNotice, type SetupNotice } from "@/lib/setup";
 import { safePath } from "@/lib/urls";
-import { adminLoginSchema, emailSchema, passwordSchema } from "@/lib/validation";
+import { emailSchema, passwordSchema, signInSchema } from "@/lib/validation";
 
 const QUARTER_HOUR = 15 * 60;
 const TOO_MANY = "Too many attempts. Please wait 15 minutes and try again.";
@@ -79,11 +80,36 @@ function notSent(devUrl?: string): FormState {
     : { ok: false, message: "No email was sent, because email isn’t set up on this site yet.", setup: emailNotice() };
 }
 
-export async function adminSignIn(
-  _prev: FormState | null,
+export async function adminSignIn(_prev: FormState | null, formData: FormData): Promise<FormState> {
+  const result = await checkPassword(formData, verifyAdminCredentials, "Those credentials don’t match a staff account.");
+  if (!result.ok) return result.state;
+
+  await createSession(result.userId);
+  const next = safePath(String(formData.get("next") ?? ""));
+  redirect(next?.startsWith("/admin/") ? next : "/admin");
+}
+
+/** For members who have added a password. Staff may use it too. */
+export async function passwordSignIn(_prev: FormState | null, formData: FormData): Promise<FormState> {
+  const result = await checkPassword(
+    formData,
+    verifyCredentials,
+    "That doesn’t match an account with a password. You can always sign in with an email link instead.",
+  );
+  if (!result.ok) return result.state;
+
+  await createSession(result.userId);
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: result.userId } });
+  const home = user.role === "ADMIN" ? "/admin" : user.track ? "/dashboard" : "/onboarding";
+  redirect(safePath(String(formData.get("next") ?? "")) ?? home);
+}
+
+async function checkPassword(
   formData: FormData,
-): Promise<FormState> {
-  const parsed = adminLoginSchema.safeParse({
+  verify: (login: string, password: string) => Promise<{ ok: true; userId: string } | { ok: false }>,
+  refusal: string,
+): Promise<{ ok: true; userId: string } | { ok: false; state: FormState }> {
+  const parsed = signInSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
   });
@@ -92,24 +118,21 @@ export async function adminSignIn(
     for (const issue of parsed.error.issues) {
       fieldErrors[String(issue.path[0])] = issue.message;
     }
-    return { ok: false, fieldErrors };
+    return { ok: false, state: { ok: false, fieldErrors } };
   }
 
   // Only failures count, and per address and network together, so guessing is
   // slowed without letting a stranger lock a colleague out.
-  const attempts = `admin:${normalizeEmail(parsed.data.email)}:${await clientIp()}`;
-  if (await isLimited(attempts, 10, QUARTER_HOUR)) return { ok: false, message: TOO_MANY };
+  const attempts = `password:${normalizeEmail(parsed.data.email)}:${await clientIp()}`;
+  if (await isLimited(attempts, 10, QUARTER_HOUR)) return { ok: false, state: { ok: false, message: TOO_MANY } };
 
-  const result = await verifyAdminCredentials(parsed.data.email, parsed.data.password);
+  const result = await verify(parsed.data.email, parsed.data.password);
   if (!result.ok) {
     await withinLimit(attempts, 10, QUARTER_HOUR);
-    // One message for both wrong-email and wrong-password.
-    return { ok: false, message: "Those credentials don’t match a staff account." };
+    // One message for both an unknown account and a wrong password.
+    return { ok: false, state: { ok: false, message: refusal } };
   }
-
-  await createSession(result.userId);
-  const next = safePath(String(formData.get("next") ?? ""));
-  redirect(next?.startsWith("/admin/") ? next : "/admin");
+  return result;
 }
 
 /** The answer is the same whether or not the address belongs to staff. */

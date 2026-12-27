@@ -4,11 +4,15 @@ import { expect, test, type Page } from "@playwright/test";
 import { signInMember, signInStaff } from "./support";
 
 /** Automated WCAG 2.1 AA checks. They find some problems, not all of them. */
-async function audit(page: Page, paths: string[]) {
+async function audit(page: Page, paths: string[], theme?: "dark") {
   const found: string[] = [];
   for (const path of paths) {
     await page.goto(path);
     await page.waitForLoadState("networkidle").catch(() => undefined);
+    if (theme) {
+      await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
+      await page.waitForTimeout(250); // Colors fade.
+    }
     const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     for (const { id, nodes } of violations) {
       found.push(`${path}: ${id} at ${nodes.map((node) => node.target.join(" ")).slice(0, 3).join(" | ")}`);
@@ -32,8 +36,8 @@ async function fits(page: Page, paths: string[]) {
   }
   expect(found).toEqual([]);
 }
-const MEMBER = ["/dashboard", "/account", "/notifications", "/account/confirm?plan=MEMBER"];
-const STAFF = ["reports", "videos", "videos/upload", "videos/levels", "users", "content/blog", "content/blog/new", "content/team", "content/categories", "content/masters", "announcements", "staff", "activity", "settings"].map((name) => `/admin/${name}`).concat("/admin", ...["week", "month", "year", "list"].map((view) => `/admin/calendar?view=${view}`), "/admin/calendar?new=1");
+const MEMBER = ["/dashboard", "/account", "/account/email?token=x", "/keep-email?token=x", "/notifications", "/account/confirm?plan=MEMBER"];
+const STAFF = ["reports", "videos", "videos/upload", "videos/levels", "users", "content/blog", "content/blog/new", "content/team", "content/categories", "content/masters", "announcements", "staff", "activity", "settings", "account"].map((name) => `/admin/${name}`).concat("/admin", ...["week", "month", "year", "list"].map((view) => `/admin/calendar?view=${view}`), "/admin/calendar?new=1");
 const PUBLIC = ["/", "/library", "/library/seated-balance-and-breathing", "/library/tai-chi-weight-shifts", "/about", "/blog", "/blog/meet-margaret-90-days-on-the-mat-at-74", "/login", "/onboarding", "/admin/login"];
 
 test.beforeEach(async ({ page }) => page.emulateMedia({ reducedMotion: "reduce" }));
@@ -53,6 +57,16 @@ test("member pages, on a computer and a phone", async ({ page }) => {
   await audit(page, MEMBER);
   await page.setViewportSize({ width: 390, height: 844 });
   await audit(page, MEMBER);
+});
+
+test("member pages in the dark theme", async ({ page }) => {
+  await signInMember(page, "margaret-ellison@example.com");
+  await audit(page, [...MEMBER, "/library", "/library/seated-balance-and-breathing", "/onboarding"], "dark");
+});
+
+test("staff pages in the dark theme", async ({ page }) => {
+  await signInStaff(page);
+  await audit(page, STAFF, "dark");
 });
 
 test("staff pages", async ({ page }) => {

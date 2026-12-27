@@ -38,7 +38,7 @@ export async function quickSearch(viewer: Viewer, text: string, inConsole: boole
     }),
     staff
       ? prisma.user.findMany({
-          where: { role: "MEMBER", OR: [{ name: contains }, { email: contains }] },
+          where: { role: "MEMBER", OR: [{ name: contains }, { email: contains }, { username: contains }] },
           select: { id: true, name: true, email: true, plan: true },
           orderBy: { name: "asc" },
           take: TAKE,
