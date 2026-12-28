@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { AVATARS } from "./avatars";
+import { FEEDBACK_KINDS } from "./feedback";
 import { SETTING_GROUP_IDS, type SettingGroupId } from "./settings-fields";
 import { safePath } from "./urls";
 import {
@@ -23,6 +24,13 @@ export const emailSchema = z
   .trim()
   .min(1, "Please enter your email address.")
   .email("That doesn’t look like an email address.");
+
+export const feedbackSchema = z.object({
+  kind: z.enum(FEEDBACK_KINDS, "Choose whether this is a problem or an idea."),
+  title: z.string("Say what it is in a few words.").trim().min(3, "Say what it is in a few words.").max(120, "Keep the first line under 120 characters."),
+  details: z.string("Tell us a little more.").trim().min(3, "Tell us a little more.").max(5000, "Keep the description under 5,000 characters."),
+  where: z.string().trim().max(200, "Keep the page name under 200 characters.").optional(),
+});
 
 export const healthCheckInSchema = z.object({
   mobility: z.enum(["seated", "supported", "free"]),

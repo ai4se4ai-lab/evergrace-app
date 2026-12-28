@@ -63,7 +63,7 @@ Authenticated:
 | `/admin/users`, `/admin/users/[userId]` | `role = ADMIN` |
 | `/admin/videos`, `/admin/videos/[videoId]` (+ `/upload`, `/levels`) | `role = ADMIN` |
 | `/admin/content/{blog,team,categories,masters}` | `role = ADMIN` |
-| `/admin/announcements`, `/admin/staff`, `/admin/activity`, `/admin/settings` | `role = ADMIN` |
+| `/admin/announcements`, `/admin/staff`, `/admin/activity`, `/admin/settings`, `/admin/feedback` | `role = ADMIN` |
 
 **`/admin/login` deliberately lives outside `app/admin/`**, in the
 `(staff-auth)` route group. `app/admin/layout.tsx` redirects anyone without an

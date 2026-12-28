@@ -17,6 +17,7 @@ instances pick it up within 10 seconds. Values are encrypted with a key made fro
 | Payments | A dialog says payments are not set up. `BILLING_TEST_MODE=true` makes upgrades free instead, for testing | Stripe |
 | Video | Files in `MEDIA_ROOT`, processed by ffmpeg. Partly set: uploads are refused, with a dialog | Mux |
 | Errors | Server log | Sentry |
+| Staff feedback | The page says it isn’t connected | GitHub issues |
 
 Providers are chosen by two factories: `createBillingProvider`
 ([`src/lib/billing/index.ts`](../src/lib/billing/index.ts)) and
@@ -84,3 +85,20 @@ Set `SENTRY_DSN`. Errors from pages, routes, actions and the worker are sent
 without the SDK ([`src/lib/error-reporting.ts`](../src/lib/error-reporting.ts)).
 Query strings are left out, because sign-in links carry their token there.
 Errors that happen only in the browser are not reported.
+
+## GitHub (staff feedback)
+
+```
+GITHUB_PERSONAL_ACCESS_TOKEN=github_pat_...
+FEEDBACK_GITHUB_REPO=owner/name
+```
+
+Use a fine-grained token limited to that repository, with **Issues** and **Contents** set to
+*Read and write*. Both are server-only and need a restart. When the token expires, reports are
+refused with a message to tell the developer.
+
+Reports from `/admin/feedback` become issues labelled `feedback` plus `bug` or `enhancement`
+([`src/lib/github.ts`](../src/lib/github.ts)). GitHub has no API for attaching files to an issue,
+so they are committed to the branch `feedback-attachments`, which shares no history with the code.
+Do not merge or delete it. In a public repository those files are public, and removing one for
+good means rewriting that branch.

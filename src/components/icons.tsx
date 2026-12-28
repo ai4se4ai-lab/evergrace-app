@@ -347,3 +347,11 @@ export function CalendarIcon({ size = 22, className }: IconProps) {
     </svg>
   );
 }
+
+export function FeedbackIcon({ size = 22, className }: IconProps) {
+  return (
+    <svg {...stroke(size, className)} strokeWidth={2}>
+      <path d="M5.500 4.500h13a2 2 0 012 2v8.500a2 2 0 01-2 2H11l-4.500 3.500V17h-1a2 2 0 01-2-2V6.500a2 2 0 012-2zM12 7.500v4M12 14v.1" />
+    </svg>
+  );
+}

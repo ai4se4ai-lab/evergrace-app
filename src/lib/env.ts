@@ -94,6 +94,15 @@ export const env = {
   get sentryDsn() {
     return readSettings().sentryDsn;
   },
+  /** Where staff feedback goes. Only on the server: the key can write to the repository. */
+  get github() {
+    return {
+      token: optional("GITHUB_PERSONAL_ACCESS_TOKEN"),
+      /** `owner/name`. */
+      repo: optional("FEEDBACK_GITHUB_REPO"),
+      apiBase: optional("FEEDBACK_GITHUB_API_BASE") ?? "https://api.github.com",
+    };
+  },
 };
 
 export const isProduction = process.env.NODE_ENV === "production";
@@ -138,6 +147,12 @@ export function muxGaps(mux: typeof env.mux = env.mux): string[] {
   return gaps.length === 5 ? [] : gaps;
 }
 
+/** Names of the settings still needed before staff can send feedback. */
+export function githubGaps(github: typeof env.github = env.github): string[] {
+  return missing({ GITHUB_PERSONAL_ACCESS_TOKEN: github.token, FEEDBACK_GITHUB_REPO: github.repo });
+}
+
+export const githubConfigured = () => githubGaps().length === 0;
 export const emailConfigured = () => emailGaps().length === 0;
 export const stripeConfigured = () => stripeGaps().length === 0;
 export const muxConfigured = () => Boolean(env.mux.tokenId && env.mux.tokenSecret);

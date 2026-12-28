@@ -2,7 +2,7 @@
 
 export type NavIcon =
   | "overview" | "reports" | "video" | "content" | "megaphone" | "members" | "staff"
-  | "calendar" | "activity" | "settings" | "bell" | "account" | "heart" | "journal" | "info";
+  | "calendar" | "activity" | "settings" | "bell" | "account" | "feedback" | "heart" | "journal" | "info";
 
 export type NavItem = {
   href: string;
@@ -67,6 +67,7 @@ export const ADMIN_NAV: NavGroup[] = [
     items: [
       { href: "/admin/activity", label: "Activity", icon: "activity", description: "Who changed what, and what failed to send." },
       { href: "/admin/settings", label: "Settings", icon: "settings", description: "Connected services and totals." },
+      { href: "/admin/feedback", label: "Feedback", icon: "feedback", description: "Report a problem or suggest something new." },
       { href: "/admin/account", label: "Your account", icon: "account", description: "Your picture, name, email address and password." },
     ],
   },

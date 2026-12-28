@@ -62,6 +62,7 @@ Tokens are single-use with a 20-minute expiry. Only a SHA-256 hash is stored.
 | Route | Method | Notes |
 |---|---|---|
 | `/api/admin/uploads/video`, `/image` | PUT | The file as the request body |
+| `/api/admin/feedback` | POST | Multipart form: `kind`, `title`, `details`, `where`, `files`. Creates a GitHub issue and returns `{ number, url }` |
 | `/api/admin/export/[report]` | GET | PDF or CSV of the filtered view |
 
 ### Actions

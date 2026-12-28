@@ -22,6 +22,7 @@ endpoint, so the UI is never the control.
 | Staff | `/admin/staff` | Invite and remove colleagues |
 | Activity | `/admin/activity` | Who changed what; failed deliveries |
 | Settings | `/admin/settings` | Connected services and changing them, totals, docs index |
+| Feedback | `/admin/feedback` | Report a problem or suggest something new to the developers |
 
 Everything is in the sidebar, which folds to icons on wide screens and opens from
 **Menu** on small ones. **Ctrl K** (⌘K) opens quick search from any page: it finds
@@ -218,6 +219,18 @@ Webhook secrets cannot be tried in advance, so send a test event afterwards.
 The database, web address, signing secrets, media folder and background worker are only shown.
 They need access to the server and a restart, and a mistake there could lock everyone out.
 Changes are recorded under Activity by name, never by value.
+
+## Feedback
+
+For telling the developers about a problem or an idea. Choose which it is, describe it in your own
+words, add pictures or files if they help (or paste a screenshot), and **Send**. Up to 5 files of
+10 MB each: pictures, PDF, Word, Excel, text and short videos.
+
+Each report becomes a GitHub issue. **Already sent** lists the last 20 and shows whether each is
+waiting, done or closed. Your name and email address are not sent; Activity records who sent what.
+
+If the repository is public, so are the reports and their files, and the page says so. Leave out
+members’ names, email addresses and health details.
 
 ## Your account
 

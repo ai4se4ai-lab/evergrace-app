@@ -23,11 +23,11 @@ Object.assign(process.env, {
 // A developer's .env must not reach real services from a test. Blank rather than
 // deleted: Prisma loads .env by itself, and fills in whatever is not there.
 for (const line of readFileSync(".env.example", "utf8").split("\n")) {
-  const name = /^((?:SMTP|STRIPE|MUX|SENTRY)_\w+)=/.exec(line)?.[1];
+  const name = /^((?:SMTP|STRIPE|MUX|SENTRY|FEEDBACK|GITHUB)_\w+)=/.exec(line)?.[1];
   if (name) process.env[name] = "";
 }
 for (const name of Object.keys(process.env)) {
-  if (/^(SMTP|STRIPE|MUX|SENTRY)_/.test(name)) process.env[name] = "";
+  if (/^(SMTP|STRIPE|MUX|SENTRY|FEEDBACK)_/.test(name)) process.env[name] = "";
 }
 
 /** What a request carries, for code that reads next/headers. */

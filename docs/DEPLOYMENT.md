@@ -132,6 +132,7 @@ call. This arrangement has not been tested; the container is the supported one.
 | `AUTH_SECRET`, `CRON_SECRET` | none | Production will not boot without them |
 | `SMTP_HOST`, `_PORT`, `_SECURE`, `_USER`, `_PASS`, `_FROM` | none | **Members cannot sign in without email** |
 | `STRIPE_*`, `MUX_*`, `SENTRY_DSN` | none | [INTEGRATIONS.md](./INTEGRATIONS.md) |
+| `GITHUB_PERSONAL_ACCESS_TOKEN`, `FEEDBACK_GITHUB_REPO` | none | [Staff feedback](./INTEGRATIONS.md#github-staff-feedback) |
 | `BILLING_TEST_MODE` | off | `true`: free upgrades without Stripe, for testing only |
 | `MEDIA_ROOT` | `./data/media` | `/data/media` in the container |
 | `WORKER_ENABLED` | `true` | Background work in this process |

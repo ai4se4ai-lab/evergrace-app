@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import {
-  BellIcon, BookIcon, CalendarIcon, ChartIcon, DocumentIcon, GridIcon, HeartIcon, InfoIcon, MegaphoneIcon, MenuIcon, PeopleIcon,
+  BellIcon, BookIcon, CalendarIcon, ChartIcon, DocumentIcon, FeedbackIcon, GridIcon, HeartIcon, InfoIcon, MegaphoneIcon, MenuIcon, PeopleIcon,
   PersonIcon, PulseIcon, ShieldIcon, SlidersIcon, VideoIcon,
 } from "@/components/icons";
 import { LogoMark } from "@/components/logo";
@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 const ICON: Record<NavIcon, typeof GridIcon> = {
   overview: GridIcon, reports: ChartIcon, video: VideoIcon, content: DocumentIcon, megaphone: MegaphoneIcon,
   calendar: CalendarIcon, members: PeopleIcon, staff: ShieldIcon, activity: PulseIcon, settings: SlidersIcon, bell: BellIcon,
-  account: PersonIcon, heart: HeartIcon, journal: BookIcon, info: InfoIcon,
+  feedback: FeedbackIcon, account: PersonIcon, heart: HeartIcon, journal: BookIcon, info: InfoIcon,
 };
 
 type Props = { area: "member" | "admin"; viewer: Viewer };

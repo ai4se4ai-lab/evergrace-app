@@ -46,19 +46,43 @@ export async function sendPicture(file: File): Promise<string> {
 async function shrink(file: File): Promise<File> {
   if (file.size <= LARGE) return file;
   try {
-    const picture = await createImageBitmap(file);
-    const scale = Math.min(1, LONGEST_SIDE / Math.max(picture.width, picture.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(picture.width * scale);
-    canvas.height = Math.round(picture.height * scale);
-    canvas.getContext("2d")!.drawImage(picture, 0, 0, canvas.width, canvas.height);
-    picture.close();
     // WebP keeps transparency, which JPEG would turn black.
-    const type = file.type === "image/jpeg" ? "image/jpeg" : "image/webp";
-    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, type, 0.85));
-    return blob && blob.size < file.size ? new File([blob], file.name, { type: blob.type }) : file;
+    const smaller = await redraw(file, file.type === "image/jpeg" ? "image/jpeg" : "image/webp", LONGEST_SIDE);
+    return smaller.size < file.size ? new File([smaller], file.name, { type: smaller.type }) : file;
   } catch {
     // Not a picture this browser can read: the server says what is accepted.
     return file;
   }
+}
+
+const EXTENSION: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+/** Screenshots keep more detail than photos for a page, so small text stays readable. */
+const LONGEST_SCREENSHOT = 3000;
+
+/**
+ * A picture without what a camera hides in it, such as where it was taken.
+ * Always redrawn, whatever its size, and refused if it can't be. Other files,
+ * and GIFs (which would stop moving), come back as they are.
+ */
+export async function cleanPicture(file: File): Promise<File> {
+  if (!EXTENSION[file.type]) return file;
+  const type = file.type === "image/png" && file.size > LARGE ? "image/webp" : file.type;
+  const drawn = await redraw(file, type, LONGEST_SCREENSHOT);
+  // The browser may have chosen another format than the one asked for.
+  const name = `${file.name.replace(/\.[^.]*$/, "")}.${EXTENSION[drawn.type]}`;
+  return new File([drawn], name, { type: drawn.type });
+}
+
+/** Only what is visible survives being drawn again. */
+async function redraw(file: File, type: string, longestSide: number): Promise<Blob> {
+  const picture = await createImageBitmap(file);
+  const scale = Math.min(1, longestSide / Math.max(picture.width, picture.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(picture.width * scale);
+  canvas.height = Math.round(picture.height * scale);
+  canvas.getContext("2d")!.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  picture.close();
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, type, 0.85));
+  if (!blob) throw new Error("The picture could not be drawn.");
+  return blob;
 }

@@ -97,6 +97,7 @@ test("admin routes redirect anonymous visitors to the staff sign-in", async ({ p
 test("every admin section is guarded, not just the entry point", async ({ page }) => {
   for (const path of [
     "/admin/settings",
+    "/admin/feedback",
     "/admin/content/blog",
     "/admin/content/categories",
     "/admin/videos/levels",
